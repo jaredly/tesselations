@@ -6,14 +6,15 @@ and color (red or blue)
 In order for two hexagon tiles to 'pair', the touching sides must match color and arrow direction.
 
 Each hexagon tile, with points A,B,C,D,E,F
-has the following directional sides:
+has the following colors:
 
-AB BC CD
-AF FE ED
-(so the AB side has the arrow from A pointing to B instead of from B pointing to A)
+AB BC CD = red
+AF FE ED = blue
 
-The colors are also symmetrical, so if AB is red, then AF is as well.
-There are eight possible such tiles (corresponding to the eight 3-bit binary numbers).
+AB/AF have paired directions; if AB has direction A->B, then AF has direction A->F.
+same with BC/FE, and CD/ED
+
+There are eight possible such tiles (corresponding to the eight 3-bit binary numbers), corresponding to the directions of the first, second, and third side pairs
 
 Here's the question: is it possible to construct an algorithm that produces valid tilings of the plane?
 Greedy random search is unlikely to do it. Does this fit into any well-studied problem types?
