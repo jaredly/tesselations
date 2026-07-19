@@ -1,0 +1,19 @@
+Tessera is a tiling game where there are 8 different kinds of hexagonal tiles.
+
+Each side of a tile has a direction (arrow pointing from one point to the other, or the reverse)
+and color (red or blue)
+
+In order for two hexagon tiles to 'pair', the touching sides must match color and arrow direction.
+
+Each hexagon tile, with points A,B,C,D,E,F
+has the following directional sides:
+
+AB BC CD
+AF FE ED
+(so the AB side has the arrow from A pointing to B instead of from B pointing to A)
+
+The colors are also symmetrical, so if AB is red, then AF is as well.
+There are eight possible such tiles (corresponding to the eight 3-bit binary numbers).
+
+Here's the question: is it possible to construct an algorithm that produces valid tilings of the plane?
+Greedy random search is unlikely to do it. Does this fit into any well-studied problem types?
