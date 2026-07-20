@@ -7,7 +7,8 @@ import { boardDocument, parseBoard, type Board } from "../model/board.js";
 import { enumerateBoards } from "../solver/enumerate.js";
 import { generateBoard } from "../solver/generate.js";
 import type { GenerateOptions } from "../solver/constraints.js";
-import { renderBoardSvg } from "../svg/render-board.js";
+import { renderBoardSvg, type RenderBoardSvgOptions } from "../svg/render-board.js";
+import { parseOpenPathData } from "../svg/path.js";
 import { validateBoard } from "../validate/validate-board.js";
 import { calculateVarietyMetrics } from "../variety/metrics.js";
 import { generateVariedBoard } from "../variety/scoring.js";
@@ -111,29 +112,50 @@ function printJson(value: unknown): void {
 function usage(): string {
   return [
     "Usage:",
-    "  tessera validate <board.json> [--svg <file>]",
-    "  tessera generate --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>]",
+    "  tessera validate <board.json> [--svg <file>] [--path <file>]",
+    "  tessera generate --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>]",
     "  tessera enumerate --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+    "",
+    "  --path requires --svg and supplies studio-exported SVG path data",
   ].join("\n");
 }
 
+interface SvgOutputOptions {
+  readonly outputPath?: string;
+  readonly renderOptions: RenderBoardSvgOptions;
+}
+
+async function svgOutputOptions(parsed: ParsedArguments): Promise<SvgOutputOptions> {
+  const outputPath = fileFlag(parsed.flags, "svg");
+  const customPath = fileFlag(parsed.flags, "path");
+  if (customPath === undefined) {
+    return { ...(outputPath === undefined ? {} : { outputPath }), renderOptions: {} };
+  }
+  if (outputPath === undefined) {
+    throw new Error("--path requires --svg");
+  }
+  const pathData = await readFile(customPath, "utf8");
+  parseOpenPathData(pathData);
+  return { outputPath, renderOptions: { pathData } };
+}
+
 async function runValidate(parsed: ParsedArguments): Promise<number> {
+  const svg = await svgOutputOptions(parsed);
   const path = parsed.positional[0];
   if (path === undefined) {
     throw new Error("validate requires a board JSON path");
   }
-  const svgPath = fileFlag(parsed.flags, "svg");
   const board = parseBoard(await readJson(path));
   const result = validateBoard(board, { requireComplete: parsed.flags.has("require-complete") });
-  if (svgPath !== undefined) {
-    await writeFile(svgPath, renderBoardSvg(board), "utf8");
+  if (svg.outputPath !== undefined) {
+    await writeFile(svg.outputPath, renderBoardSvg(board, svg.renderOptions), "utf8");
   }
   printJson(result);
   return result.valid ? 0 : 1;
 }
 
 async function runGenerate(parsed: ParsedArguments): Promise<number> {
-  const svgPath = fileFlag(parsed.flags, "svg");
+  const svg = await svgOutputOptions(parsed);
   const options = await generationOptions(parsed);
   const candidates = parsed.flags.has("candidates")
     ? numericFlag(parsed.flags, "candidates")
@@ -143,8 +165,8 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
     : generateVariedBoard({ ...options, candidateCount: candidates });
   const result = variedResult ?? generateBoard(options);
   const metrics = result.board === undefined ? undefined : calculateVarietyMetrics(result.board);
-  if (svgPath !== undefined && result.board !== undefined) {
-    await writeFile(svgPath, renderBoardSvg(result.board), "utf8");
+  if (svg.outputPath !== undefined && result.board !== undefined) {
+    await writeFile(svg.outputPath, renderBoardSvg(result.board, svg.renderOptions), "utf8");
   }
   printJson({
     schemaVersion: 1,

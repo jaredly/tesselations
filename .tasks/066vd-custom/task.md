@@ -1,0 +1,1 @@
+Let's have the cli --svg renderer take a `--path` argument which points to a file containing an svg path exporte from the studio (see bug.path for an example). Then it uses that instead of the builtin path.

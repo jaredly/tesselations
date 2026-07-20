@@ -154,3 +154,50 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
     "d589736e1b2bbb65b00967f9cf3b91b2038ebc89cb624565c3d4c687af8b04d6",
   );
 });
+
+test("custom path data drives definitions and fill contours", () => {
+  const board: Board = { width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] };
+  const defaultSvg = renderBoardSvg(board);
+  const customSvg = renderBoardSvg(board, {
+    pathData: "M 0 0 C .2 -.4 .8 -.4 1 0",
+  });
+
+  const defaultDefinition = defaultSvg.match(/<path id="tessera-edge-path" d="([^"]+)"/)?.[1];
+  const customDefinition = customSvg.match(/<path id="tessera-edge-path" d="([^"]+)"/)?.[1];
+  const defaultFill = defaultSvg.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
+  const customFill = customSvg.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
+  assert.notEqual(customDefinition, defaultDefinition);
+  assert.notEqual(customFill, defaultFill);
+  assert.match(customDefinition ?? "", /^M -0\.20248701,-7\.888353 C /);
+});
+
+test("custom path bounds expand the viewBox for large excursions", () => {
+  const board: Board = { width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] };
+  const baseline = renderBoardSvg(board, { pathData: "M 0 0 L 1 0" });
+  const tall = renderBoardSvg(board, { pathData: "M 0 0 C .25 -3 .75 -3 1 0" });
+  const baselineViewBox = baseline.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  const tallViewBox = tall.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  assert.equal(baselineViewBox?.length, 4);
+  assert.equal(tallViewBox?.length, 4);
+  assert.ok((tallViewBox?.[2] ?? 0) > (baselineViewBox?.[2] ?? Infinity));
+  assert.ok((tallViewBox?.[3] ?? 0) > (baselineViewBox?.[3] ?? Infinity));
+});
+
+test("custom paths retain edge variants and shared-edge ownership", () => {
+  const svg = renderBoardSvg({
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 2, rotation: 2 }],
+  }, { pathData: "M 0 0 Q .5 -.5 1 0" });
+  assert.equal(useCount(svg), 11);
+  assert.match(svg, /data-color="red" data-sign="-1"/);
+  assert.match(svg, /data-color="blue" data-sign="1"/);
+  assert.doesNotMatch(svg, /data-cell-index="1" data-edge="3"/);
+});
+
+test("custom rendering is deterministic and rejects malformed path data", () => {
+  const board: Board = { width: 1, height: 1, cells: [{ tileType: 4, rotation: 2 }] };
+  const options = { pathData: "M 0 0 C .3 -.2 .7 .2 1 0" } as const;
+  assert.equal(renderBoardSvg(board, options), renderBoardSvg(board, options));
+  assert.throws(() => renderBoardSvg(board, { pathData: "M 0 0 Z" }), /not supported/);
+});

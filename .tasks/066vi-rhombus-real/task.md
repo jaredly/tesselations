@@ -1,0 +1,1 @@
+The square case is cool, and I think there's a subset system that can work with any rhombus. But maybe it only works with a single tile instead of the four, and it's where AB/AD has the arrow pointing forward and BC/DC have the arrow pointing back?

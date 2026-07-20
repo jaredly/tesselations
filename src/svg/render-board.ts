@@ -17,15 +17,49 @@ import {
   fundamentalOpenPath,
   fundamentalPath,
   fundamentalPathBounds,
+  normalizeOpenPath,
+  openPathBounds,
+  parseOpenPathData,
   reverseOpenPath,
   serializeClosedPath,
+  serializeOpenPath,
   type OpenPath,
 } from "./path.js";
 
 const PATH_ID = "tessera-edge-path";
 const STROKE_WIDTH = 1.25;
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
-const REVERSED_FUNDAMENTAL_PATH = reverseOpenPath(fundamentalOpenPath);
+
+interface EdgePathGeometry {
+  readonly path: OpenPath;
+  readonly reversedPath: OpenPath;
+  readonly pathData: string;
+  readonly bounds: Bounds;
+}
+
+export interface RenderBoardSvgOptions {
+  readonly pathData?: string;
+}
+
+const DEFAULT_EDGE_PATH: EdgePathGeometry = Object.freeze({
+  path: fundamentalOpenPath,
+  reversedPath: reverseOpenPath(fundamentalOpenPath),
+  pathData: fundamentalPath,
+  bounds: fundamentalPathBounds,
+});
+
+function resolveEdgePath(options: RenderBoardSvgOptions): EdgePathGeometry {
+  if (options.pathData === undefined) {
+    return DEFAULT_EDGE_PATH;
+  }
+  const path = normalizeOpenPath(parseOpenPathData(options.pathData));
+  return {
+    path,
+    reversedPath: reverseOpenPath(path),
+    pathData: serializeOpenPath(path),
+    bounds: openPathBounds(path),
+  };
+}
 
 function formatNumber(value: number): string {
   const rounded = Math.abs(value) < 1e-12 ? 0 : Number(value.toFixed(12));
@@ -75,8 +109,9 @@ function assertRenderableDimensions(board: Board): void {
   }
 }
 
-export function renderBoardSvg(board: Board): string {
+export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}): string {
   assertRenderableDimensions(board);
+  const edgePath = resolveEdgePath(options);
 
   const fills: string[] = [];
   const uses: string[] = [];
@@ -95,8 +130,8 @@ export function renderBoardSvg(board: Board): string {
       const label = tile.edges[direction];
       const [start, end] = edgeEndpoints(center, direction);
       const matrix = edgePathTransform(start, end, label.color, label.sign);
-      bounds = unionBounds(bounds, transformBounds(fundamentalPathBounds, matrix));
-      const sourcePath = label.sign === -1 ? REVERSED_FUNDAMENTAL_PATH : fundamentalOpenPath;
+      bounds = unionBounds(bounds, transformBounds(edgePath.bounds, matrix));
+      const sourcePath = label.sign === -1 ? edgePath.reversedPath : edgePath.path;
       sides.push(transformOpenPath(sourcePath, matrix));
 
       const adjacentIndex = neighborIndex(board.width, board.height, index, direction);
@@ -129,7 +164,7 @@ export function renderBoardSvg(board: Board): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none" stroke-width="${formatNumber(STROKE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round">`,
     "  <defs>",
-    `    <path id="${PATH_ID}" d="${fundamentalPath}"/>`,
+    `    <path id="${PATH_ID}" d="${edgePath.pathData}"/>`,
     "  </defs>",
     ...fills,
     ...uses,

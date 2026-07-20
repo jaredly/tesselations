@@ -49,6 +49,17 @@ Validate serialized board JSON:
 npm run tessera -- validate board.json --require-complete
 ```
 
+Render a generated or validated board with SVG path data exported by the draw
+studio:
+
+```sh
+npm run tessera -- generate --width 12 --height 8 \
+  --svg board.svg --path edge.path
+```
+
+The path file contains the path's `d` data, not a complete `<svg>` or `<path>`
+element. `--path` requires `--svg`; omitting it uses the built-in edge path.
+
 Enumerate solutions as NDJSON, followed by a summary record:
 
 ```sh
@@ -97,12 +108,21 @@ Render any board as a standalone, responsive SVG string:
 import { renderBoardSvg } from "tessera";
 
 const svg = renderBoardSvg(board);
+
+const customSvg = renderBoardSvg(board, {
+  pathData: "M 0 0 C .25 -.5 .75 -.5 1 0",
+});
 ```
 
 Empty or malformed placements are left blank, and edge mismatches do not stop
 rendering. Shared occupied edges are drawn once using the lower cell index as
 the deterministic owner. The SVG uses a `viewBox` rather than fixed pixel
 dimensions.
+
+Custom renderer path data accepts one continuous open SVG subpath made from
+absolute or relative `M`, `L`, `Q`, and `C` commands. Its distinct endpoints
+are normalized onto each tile edge, matching the draw studio's `(0,0)` to
+`(1,0)` export format.
 
 `tileWeights` and variety scoring are preferences, not guaranteed frequencies
 or uniform random sampling. Use `tileCountBounds` for hard minimum and maximum
