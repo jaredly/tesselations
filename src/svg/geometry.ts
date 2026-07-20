@@ -1,6 +1,6 @@
 import type { BoundarySign, EdgeColor } from "../model/edge.js";
 import type { Direction } from "../model/hex-grid.js";
-import { nativePathLength, p0, p1 } from "./path.js";
+import { nativePathLength, p0, p1, type OpenPath } from "./path.js";
 
 export interface Point {
   readonly x: number;
@@ -54,6 +54,23 @@ export function transformPoint(matrix: Matrix, point: Point): Point {
   return {
     x: matrix.a * point.x + matrix.c * point.y + matrix.e,
     y: matrix.b * point.x + matrix.d * point.y + matrix.f,
+  };
+}
+
+export function transformOpenPath(path: OpenPath, matrix: Matrix): OpenPath {
+  return {
+    start: transformPoint(matrix, path.start),
+    commands: path.commands.map((command) => {
+      if (command.kind === "line") {
+        return { kind: "line", end: transformPoint(matrix, command.end) };
+      }
+      return {
+        kind: "cubic",
+        control1: transformPoint(matrix, command.control1),
+        control2: transformPoint(matrix, command.control2),
+        end: transformPoint(matrix, command.end),
+      };
+    }),
   };
 }
 

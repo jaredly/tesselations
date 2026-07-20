@@ -1,0 +1,2 @@
+Let's make a simple web app to allow interactive drawing of the 'fundamental path' to play around with different patterns. It should have a small window for drawing a path from point A to point B, and then it should render each tile type (0 through 7) using that path. We should be able to realtime rerendering. Do modest path smoothing. If the path is incomplete (doesn't start at point A or doesn't end at point B) add straight line segments to the front or back to make them join up.
+Use Bun.serve. No react, no framework, just javascript.

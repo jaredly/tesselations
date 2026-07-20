@@ -7,18 +7,25 @@ import {
   edgePathTransform,
   hexVertices,
   transformBounds,
+  transformOpenPath,
   unionBounds,
   type Bounds,
   type Matrix,
 } from "./geometry.js";
+import { colors } from "./colors.js";
 import {
+  fundamentalOpenPath,
   fundamentalPath,
   fundamentalPathBounds,
+  reverseOpenPath,
+  serializeClosedPath,
+  type OpenPath,
 } from "./path.js";
 
 const PATH_ID = "tessera-edge-path";
 const STROKE_WIDTH = 1.25;
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
+const REVERSED_FUNDAMENTAL_PATH = reverseOpenPath(fundamentalOpenPath);
 
 function formatNumber(value: number): string {
   const rounded = Math.abs(value) < 1e-12 ? 0 : Number(value.toFixed(12));
@@ -71,6 +78,7 @@ function assertRenderableDimensions(board: Board): void {
 export function renderBoardSvg(board: Board): string {
   assertRenderableDimensions(board);
 
+  const fills: string[] = [];
   const uses: string[] = [];
   let bounds: Bounds = boardBounds(board);
   for (let index = 0; index < board.cells.length; index += 1) {
@@ -81,22 +89,33 @@ export function renderBoardSvg(board: Board): string {
     const tile = orientedTile(placement.tileType, placement.rotation);
     const [q, r] = coordinates(board.width, index);
     const center = cellCenter(q, r);
+    const sides: OpenPath[] = [];
 
     for (const direction of DIRECTIONS) {
+      const label = tile.edges[direction];
+      const [start, end] = edgeEndpoints(center, direction);
+      const matrix = edgePathTransform(start, end, label.color, label.sign);
+      bounds = unionBounds(bounds, transformBounds(fundamentalPathBounds, matrix));
+      const sourcePath = label.sign === -1 ? REVERSED_FUNDAMENTAL_PATH : fundamentalOpenPath;
+      sides.push(transformOpenPath(sourcePath, matrix));
+
       const adjacentIndex = neighborIndex(board.width, board.height, index, direction);
       const adjacent = adjacentIndex === null ? null : board.cells[adjacentIndex];
       if (isPlacement(adjacent) && adjacentIndex !== null && adjacentIndex < index) {
         continue;
       }
-
-      const label = tile.edges[direction];
-      const [start, end] = edgeEndpoints(center, direction);
-      const matrix = edgePathTransform(start, end, label.color, label.sign);
-      bounds = unionBounds(bounds, transformBounds(fundamentalPathBounds, matrix));
       uses.push(
         `  <use href="#${PATH_ID}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${COLORS[label.color]}" transform="${matrixAttribute(matrix)}"/>`,
       );
     }
+
+    const fillColor = colors[placement.tileType];
+    if (fillColor === undefined) {
+      throw new RangeError(`Missing fill color for tile type ${placement.tileType}`);
+    }
+    fills.push(
+      `  <path data-tile-fill="true" data-cell-index="${index}" data-tile-type="${placement.tileType}" data-rotation="${placement.rotation}" d="${serializeClosedPath(sides)}" fill="#${fillColor}" fill-rule="nonzero"/>`,
+    );
   }
 
   const padding = STROKE_WIDTH;
@@ -112,6 +131,7 @@ export function renderBoardSvg(board: Board): string {
     "  <defs>",
     `    <path id="${PATH_ID}" d="${fundamentalPath}"/>`,
     "  </defs>",
+    ...fills,
     ...uses,
     "</svg>",
   ].join("\n");

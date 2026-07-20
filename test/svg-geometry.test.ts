@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Direction } from "../src/model/hex-grid.js";
-import { orientedTile } from "../src/model/tile.js";
+import { DIRECTIONS, type Direction } from "../src/model/hex-grid.js";
+import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
 import {
   cellCenter,
   edgeEndpoints,
   edgePathTransform,
   transformBounds,
+  transformOpenPath,
   transformPoint,
 } from "../src/svg/geometry.js";
 import {
+  fundamentalOpenPath,
   fundamentalPathBounds,
   nativePathLength,
+  pathEnd,
   p0,
   p1,
+  reverseOpenPath,
+  serializeClosedPath,
+  serializeOpenPath,
 } from "../src/svg/path.js";
 
 const EPSILON = 1e-9;
@@ -43,6 +49,54 @@ test("path endpoint and conservative bounds agree with the source commands", () 
   for (const [x, y] of explicitPoints) {
     assert.ok((x ?? Infinity) >= fundamentalPathBounds.minX - EPSILON && (x ?? -Infinity) <= fundamentalPathBounds.maxX + EPSILON);
     assert.ok((y ?? Infinity) >= fundamentalPathBounds.minY - EPSILON && (y ?? -Infinity) <= fundamentalPathBounds.maxY + EPSILON);
+  }
+});
+
+test("structured path serializes deterministically and reverses without changing geometry", () => {
+  assert.equal(fundamentalOpenPath.start, p0);
+  assert.equal(pathEnd(fundamentalOpenPath), p1);
+  assert.match(serializeOpenPath(fundamentalOpenPath), /^M -0\.20248701,-7\.888353 C /);
+
+  const reversed = reverseOpenPath(fundamentalOpenPath);
+  assert.equal(reversed.start, p1);
+  assert.equal(pathEnd(reversed), p0);
+  assert.deepEqual(reverseOpenPath(reversed), fundamentalOpenPath);
+
+  const originalFinal = fundamentalOpenPath.commands.at(-1);
+  const reversedFirst = reversed.commands[0];
+  assert.equal(originalFinal?.kind, "cubic");
+  assert.equal(reversedFirst?.kind, "cubic");
+  if (originalFinal?.kind === "cubic" && reversedFirst?.kind === "cubic") {
+    assert.equal(reversedFirst.control1, originalFinal.control2);
+    assert.equal(reversedFirst.control2, originalFinal.control1);
+    assert.deepEqual(reversedFirst.end, { x: 5.4503807, y: -4.9426271 });
+  }
+
+  assert.equal(serializeOpenPath(fundamentalOpenPath), serializeOpenPath(fundamentalOpenPath));
+  assert.match(serializeClosedPath([fundamentalOpenPath]), / Z$/);
+  assert.throws(() => serializeClosedPath([]), /at least one segment/);
+});
+
+test("structured path transforms every point", () => {
+  const matrix = edgePathTransform({ x: 15, y: -4 }, { x: 30, y: 9 }, "red", 1);
+  const transformed = transformOpenPath(fundamentalOpenPath, matrix);
+  pointClose(transformed.start, transformPoint(matrix, fundamentalOpenPath.start));
+  assert.equal(transformed.commands.length, fundamentalOpenPath.commands.length);
+
+  for (let index = 0; index < transformed.commands.length; index += 1) {
+    const source = fundamentalOpenPath.commands[index];
+    const actual = transformed.commands[index];
+    assert.notEqual(source, undefined);
+    assert.notEqual(actual, undefined);
+    if (source === undefined || actual === undefined) {
+      continue;
+    }
+    pointClose(actual.end, transformPoint(matrix, source.end));
+    assert.equal(actual.kind, source.kind);
+    if (source.kind === "cubic" && actual.kind === "cubic") {
+      pointClose(actual.control1, transformPoint(matrix, source.control1));
+      pointClose(actual.control2, transformPoint(matrix, source.control2));
+    }
   }
 });
 
@@ -126,5 +180,36 @@ test("matching neighbors produce the same physical path transform", () => {
   );
   for (const key of ["a", "b", "c", "d", "e", "f"] as const) {
     close(sourceMatrix[key], neighborMatrix[key]);
+  }
+});
+
+test("all oriented tile contours traverse six continuous transformed sides", () => {
+  const center = cellCenter(0, 0);
+  const reversedFundamental = reverseOpenPath(fundamentalOpenPath);
+
+  for (const tileType of TILE_TYPES) {
+    for (const rotation of ROTATIONS) {
+      const tile = orientedTile(tileType, rotation);
+      const sides = DIRECTIONS.map((direction) => {
+        const label = tile.edges[direction];
+        const [start, end] = edgeEndpoints(center, direction);
+        const matrix = edgePathTransform(start, end, label.color, label.sign);
+        const source = label.sign === -1 ? reversedFundamental : fundamentalOpenPath;
+        const transformed = transformOpenPath(source, matrix);
+        pointClose(transformed.start, start);
+        pointClose(pathEnd(transformed), end);
+        return transformed;
+      });
+
+      for (const direction of DIRECTIONS) {
+        const side = sides[direction];
+        const next = sides[(direction + 1) % 6];
+        assert.notEqual(side, undefined);
+        assert.notEqual(next, undefined);
+        if (side !== undefined && next !== undefined) {
+          pointClose(pathEnd(side), next.start);
+        }
+      }
+    }
   }
 });

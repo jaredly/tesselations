@@ -4,6 +4,7 @@ import test from "node:test";
 
 import type { Board } from "../src/model/board.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
+import { colors } from "../src/svg/colors.js";
 import { nativePathLength } from "../src/svg/path.js";
 import { renderBoardSvg } from "../src/svg/render-board.js";
 
@@ -11,12 +12,21 @@ function useCount(svg: string): number {
   return svg.match(/<use /g)?.length ?? 0;
 }
 
-test("one tile emits six uses and one source path", () => {
+function fillCount(svg: string): number {
+  return svg.match(/<path data-tile-fill="true"/g)?.length ?? 0;
+}
+
+test("one tile emits one closed fill, six uses, and one source path", () => {
   const svg = renderBoardSvg({ width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] });
   assert.equal(useCount(svg), 6);
-  assert.equal(svg.match(/<path /g)?.length, 1);
+  assert.equal(fillCount(svg), 1);
+  assert.equal(svg.match(/<path /g)?.length, 2);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="/);
   assert.match(svg, /fill="none"/);
+  assert.match(
+    svg,
+    /<path data-tile-fill="true" data-cell-index="0" data-tile-type="0" data-rotation="0" d="M [^"]+ Z" fill="#4e79a7" fill-rule="nonzero"\/>/,
+  );
 });
 
 test("all oriented states emit edge metadata from the tile model", () => {
@@ -30,8 +40,41 @@ test("all oriented states emit edge metadata from the tile model", () => {
           new RegExp(`data-cell-index="0" data-edge="${direction}" data-color="${edge.color}" data-sign="${edge.sign}"`),
         );
       });
+      assert.match(
+        svg,
+        new RegExp(`data-tile-type="${tileType}" data-rotation="${rotation}" d="[^"]+" fill="#${colors[tileType]}"`),
+      );
     }
   }
+});
+
+test("tile colors use the first eight palette entries independent of rotation", () => {
+  for (const tileType of TILE_TYPES) {
+    const fills = ROTATIONS.map((rotation) => {
+      const svg = renderBoardSvg({ width: 1, height: 1, cells: [{ tileType, rotation }] });
+      return svg.match(/data-tile-fill="true"[^>]+ fill="(#[0-9a-f]+)"/)?.[1];
+    });
+    assert.deepEqual(fills, ROTATIONS.map(() => `#${colors[tileType]}`));
+  }
+
+  const board: Board = {
+    width: 8,
+    height: 1,
+    cells: TILE_TYPES.map((tileType) => ({ tileType, rotation: 0 })),
+  };
+  const svg = renderBoardSvg(board);
+  assert.equal(fillCount(svg), 8);
+  assert.doesNotMatch(svg, new RegExp(`fill="#(?:${colors.slice(8).join("|")})"`));
+});
+
+test("all fills are painted before all outlines", () => {
+  const svg = renderBoardSvg({
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 2, rotation: 2 }],
+  });
+  assert.equal(fillCount(svg), 2);
+  assert.ok(svg.lastIndexOf("data-tile-fill=\"true\"") < svg.indexOf("<use "));
 });
 
 test("an occupied shared edge is emitted once", () => {
@@ -59,9 +102,11 @@ test("empty and malformed cells are blank without collapsing board bounds", () =
     cells: [{ tileType: 0, rotation: 0 }, null],
   });
   assert.equal(useCount(partial), 6);
+  assert.equal(fillCount(partial), 1);
 
   const empty = renderBoardSvg({ width: 2, height: 1, cells: [null, null] });
   assert.equal(useCount(empty), 0);
+  assert.equal(fillCount(empty), 0);
   const viewBox = empty.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
   assert.equal(viewBox?.length, 4);
   assert.ok((viewBox?.[2] ?? 0) > 2 * nativePathLength);
@@ -72,6 +117,26 @@ test("empty and malformed cells are blank without collapsing board bounds", () =
     cells: [{ tileType: 0, rotation: 0 }, { tileType: 9, rotation: 0 }],
   } as unknown as Board);
   assert.equal(useCount(malformed), 6);
+  assert.equal(fillCount(malformed), 1);
+});
+
+test("valid and mismatched neighbors each emit two natural fills and eleven outlines", () => {
+  const valid = renderBoardSvg({
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 2, rotation: 2 }],
+  });
+  assert.equal(fillCount(valid), 2);
+  assert.equal(useCount(valid), 11);
+
+  const mismatched = renderBoardSvg({
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 0, rotation: 0 }],
+  });
+  assert.equal(fillCount(mismatched), 2);
+  assert.equal(useCount(mismatched), 11);
+  assert.match(mismatched, /data-cell-index="1" data-tile-type="0"/);
 });
 
 test("invalid board dimensions and cell counts fail clearly", () => {
@@ -86,6 +151,6 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
   assert.equal(first, second);
   assert.equal(
     createHash("sha256").update(first).digest("hex"),
-    "8f6f2adb981c5b455c3faaa24982aae0cc5d7169b9094aa5a3a14807dc5d18f3",
+    "d589736e1b2bbb65b00967f9cf3b91b2038ebc89cb624565c3d4c687af8b04d6",
   );
 });
