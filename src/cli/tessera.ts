@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+
+import { boardDocument, parseBoard, type Board } from "../model/board.js";
+import { enumerateBoards } from "../solver/enumerate.js";
+import { generateBoard } from "../solver/generate.js";
+import type { GenerateOptions } from "../solver/constraints.js";
+import { validateBoard } from "../validate/validate-board.js";
+import { calculateVarietyMetrics } from "../variety/metrics.js";
+import { generateVariedBoard } from "../variety/scoring.js";
+
+interface ParsedArguments {
+  readonly positional: readonly string[];
+  readonly flags: ReadonlyMap<string, string | true>;
+}
+
+function parseArguments(args: readonly string[]): ParsedArguments {
+  const positional: string[] = [];
+  const flags = new Map<string, string | true>();
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === undefined) {
+      continue;
+    }
+    if (!argument.startsWith("--")) {
+      positional.push(argument);
+      continue;
+    }
+    const name = argument.slice(2);
+    const next = args[index + 1];
+    if (next !== undefined && !next.startsWith("--")) {
+      flags.set(name, next);
+      index += 1;
+    } else {
+      flags.set(name, true);
+    }
+  }
+  return { positional, flags };
+}
+
+function numericFlag(flags: ParsedArguments["flags"], name: string, fallback?: number): number {
+  const value = flags.get(name);
+  if (value === undefined) {
+    if (fallback !== undefined) {
+      return fallback;
+    }
+    throw new Error(`Missing required --${name}`);
+  }
+  if (value === true || value.trim() === "") {
+    throw new Error(`--${name} requires a number`);
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`--${name} must be a number`);
+  }
+  return parsed;
+}
+
+async function readJson(path: string): Promise<unknown> {
+  return JSON.parse(await readFile(path, "utf8")) as unknown;
+}
+
+async function generationOptions(parsed: ParsedArguments): Promise<GenerateOptions> {
+  const configPath = parsed.flags.get("config");
+  const rawConfig = typeof configPath === "string" ? await readJson(configPath) : {};
+  if (typeof rawConfig !== "object" || rawConfig === null || Array.isArray(rawConfig)) {
+    throw new Error("Generation config must be a JSON object");
+  }
+  const config = rawConfig as Record<string, unknown>;
+  const width = parsed.flags.has("width")
+    ? numericFlag(parsed.flags, "width")
+    : Number(config["width"]);
+  const height = parsed.flags.has("height")
+    ? numericFlag(parsed.flags, "height")
+    : Number(config["height"]);
+  const seedFlag = parsed.flags.get("seed");
+  const timeoutFlag = parsed.flags.get("timeout-ms");
+  const partialFlag = parsed.flags.get("partial");
+  const partialBoard = typeof partialFlag === "string"
+    ? parseBoard(await readJson(partialFlag))
+    : (config["partialBoard"] === undefined ? undefined : parseBoard(config["partialBoard"]));
+
+  return {
+    ...(config as unknown as GenerateOptions),
+    width,
+    height,
+    ...(seedFlag === undefined ? {} : { seed: String(seedFlag) }),
+    ...(timeoutFlag === undefined ? {} : { timeoutMs: numericFlag(parsed.flags, "timeout-ms") }),
+    ...(partialBoard === undefined ? {} : { partialBoard }),
+  };
+}
+
+function printJson(value: unknown): void {
+  process.stdout.write(`${JSON.stringify(value)}\n`);
+}
+
+function usage(): string {
+  return [
+    "Usage:",
+    "  tessera validate <board.json>",
+    "  tessera generate --width <n> --height <n> [--seed <seed>] [--partial <board.json>]",
+    "  tessera enumerate --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+  ].join("\n");
+}
+
+async function runValidate(parsed: ParsedArguments): Promise<number> {
+  const path = parsed.positional[0];
+  if (path === undefined) {
+    throw new Error("validate requires a board JSON path");
+  }
+  const board = parseBoard(await readJson(path));
+  const result = validateBoard(board, { requireComplete: parsed.flags.has("require-complete") });
+  printJson(result);
+  return result.valid ? 0 : 1;
+}
+
+async function runGenerate(parsed: ParsedArguments): Promise<number> {
+  const options = await generationOptions(parsed);
+  const candidates = parsed.flags.has("candidates")
+    ? numericFlag(parsed.flags, "candidates")
+    : 1;
+  const variedResult = candidates === 1
+    ? undefined
+    : generateVariedBoard({ ...options, candidateCount: candidates });
+  const result = variedResult ?? generateBoard(options);
+  const metrics = result.board === undefined ? undefined : calculateVarietyMetrics(result.board);
+  printJson({
+    schemaVersion: 1,
+    command: "generate",
+    status: result.status,
+    seed: result.seed,
+    settings: { width: options.width, height: options.height },
+    stats: result.stats,
+    ...(metrics === undefined ? {} : { metrics }),
+    ...(variedResult === undefined
+      ? {}
+      : { candidates: {
+        requested: variedResult.candidateCount,
+        solved: variedResult.solvedCandidateCount,
+        score: variedResult.score,
+        baseSeed: variedResult.candidateBaseSeed,
+        selectedSeed: variedResult.selectedSeed,
+      } }),
+    ...(result.board === undefined ? {} : { board: boardDocument(result.board) }),
+  });
+  return result.status === "solved" ? 0 : 1;
+}
+
+async function runEnumerate(parsed: ParsedArguments): Promise<number> {
+  const options = await generationOptions(parsed);
+  const maxSolutions = parsed.flags.has("max-solutions")
+    ? numericFlag(parsed.flags, "max-solutions")
+    : undefined;
+  let sequence = 0;
+  const summary = enumerateBoards({
+    ...options,
+    ...(maxSolutions === undefined ? {} : { maxSolutions }),
+  }, (board: Board) => {
+    printJson({ schemaVersion: 1, kind: "solution", sequence, board: boardDocument(board) });
+    sequence += 1;
+  });
+  printJson({ schemaVersion: 1, kind: "summary", ...summary });
+  return summary.status === "timeout" || summary.status === "cancelled" ? 1 : 0;
+}
+
+export async function main(args: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const parsed = parseArguments(args);
+  const command = parsed.positional[0];
+  const commandArguments: ParsedArguments = command === undefined
+    ? parsed
+    : { positional: parsed.positional.slice(1), flags: parsed.flags };
+  switch (command) {
+    case "validate":
+      return runValidate(commandArguments);
+    case "generate":
+      return runGenerate(commandArguments);
+    case "enumerate":
+      return runEnumerate(commandArguments);
+    case "help":
+    case undefined:
+      process.stdout.write(`${usage()}\n`);
+      return command === undefined ? 1 : 0;
+    default:
+      throw new Error(`Unknown command: ${command}\n${usage()}`);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    },
+  );
+}

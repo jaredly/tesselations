@@ -1,0 +1,24 @@
+{
+  "name": "tessera",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "tessera": "./dist/src/cli/tessera.js"
+  },
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "tessera": "npm run build --silent && node dist/src/cli/tessera.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
