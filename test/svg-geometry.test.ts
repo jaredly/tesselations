@@ -29,15 +29,16 @@ function pointClose(actual: { readonly x: number; readonly y: number }, expected
 }
 
 test("path endpoint and conservative bounds agree with the source commands", () => {
-  assert.equal(p1.x, 12.82419301);
+  assert.deepEqual(p0, { x: -0.20248701, y: -7.888353 });
+  assert.deepEqual(p1, { x: 12.621706, y: -7.888353 });
   close(nativePathLength, p1.x - p0.x);
   const explicitPoints = [
-    [0, 0], [3.20785661, -0.3350817], [6.77672801, -2.46429],
-    [6.56151451, -6.880028], [7.74910102, 0.202484],
-    [8.71498523, 8.460394], [9.76813294, 21.38271],
-    [6.33977125, 32.3451645], [6.66530276, 42.3874909],
-    [7.90257921, 1.4111555], [10.06321601, -0.0753931],
-    [12.82419301, 0],
+    [-0.20248701, -7.888353], [3.0053696, -8.2234347],
+    [6.574241, -10.352643], [6.3590275, -14.768381],
+    [7.344127, -15.574222], [8.1075242, -15.204665],
+    [8.9581849, -10.170702], [5.3273362, -7.0966005],
+    [5.4503807, -4.9426271], [7.7000922, -6.4771975],
+    [9.860729, -7.9637461], [12.621706, -7.888353],
   ];
   for (const [x, y] of explicitPoints) {
     assert.ok((x ?? Infinity) >= fundamentalPathBounds.minX - EPSILON && (x ?? -Infinity) <= fundamentalPathBounds.maxX + EPSILON);
@@ -82,11 +83,16 @@ test("blue reflection is applied in native coordinates before edge mapping", () 
   const nativePoint = { x: 2, y: 4 };
   const red = transformPoint(edgePathTransform(start, end, "red", 1), nativePoint);
   const blue = transformPoint(edgePathTransform(start, end, "blue", 1), nativePoint);
-  pointClose(red, { x: 5, y: 9 });
-  pointClose(blue, { x: 5, y: 1 });
+  const expectedX = start.x + nativePoint.x - p0.x;
+  const baselineOffset = nativePoint.y - p0.y;
+  pointClose(red, { x: expectedX, y: start.y + baselineOffset });
+  pointClose(blue, { x: expectedX, y: start.y - baselineOffset });
 
   const reversedBlue = transformPoint(edgePathTransform(start, end, "blue", -1), nativePoint);
-  pointClose(reversedBlue, { x: start.x + p1.x - nativePoint.x, y: 9 });
+  pointClose(reversedBlue, {
+    x: start.x + p1.x - nativePoint.x,
+    y: start.y + baselineOffset,
+  });
 });
 
 test("transformed bounds contain every transformed source corner", () => {

@@ -93,18 +93,22 @@ export function edgeEndpoints(
   ];
 }
 
-function baselineToEdge(start: Point, end: Point): Matrix {
+function baselineToEdge(sourceStart: Point, sourceEnd: Point, start: Point, end: Point): Matrix {
   const targetLength = Math.hypot(end.x - start.x, end.y - start.y);
   if (!Number.isFinite(targetLength) || targetLength <= 0) {
     throw new RangeError("An edge must have distinct finite endpoints");
   }
-  const sourceAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  const sourceLength = Math.hypot(sourceEnd.x - sourceStart.x, sourceEnd.y - sourceStart.y);
+  if (!Number.isFinite(sourceLength) || sourceLength <= 0) {
+    throw new RangeError("A source baseline must have distinct finite endpoints");
+  }
+  const sourceAngle = Math.atan2(sourceEnd.y - sourceStart.y, sourceEnd.x - sourceStart.x);
   const targetAngle = Math.atan2(end.y - start.y, end.x - start.x);
   return multiply(
     translate(start.x, start.y),
     multiply(
       rotate(targetAngle - sourceAngle),
-      multiply(scale(targetLength / nativePathLength, targetLength / nativePathLength), translate(-p0.x, -p0.y)),
+      multiply(scale(targetLength / sourceLength, targetLength / sourceLength), translate(-sourceStart.x, -sourceStart.y)),
     ),
   );
 }
@@ -116,10 +120,18 @@ export function edgePathTransform(
   sign: BoundarySign,
 ): Matrix {
   const blueReflection = color === "blue" ? scale(1, -1) : scale(1, 1);
+  const sourceStart = transformPoint(blueReflection, p0);
+  const sourceEnd = transformPoint(blueReflection, p1);
   const reversal = sign === -1
-    ? multiply(translate(p0.x + p1.x, p0.y + p1.y), scale(-1, -1))
+    ? multiply(
+      translate(sourceStart.x + sourceEnd.x, sourceStart.y + sourceEnd.y),
+      scale(-1, -1),
+    )
     : scale(1, 1);
-  return multiply(baselineToEdge(start, end), multiply(reversal, blueReflection));
+  return multiply(
+    baselineToEdge(sourceStart, sourceEnd, start, end),
+    multiply(reversal, blueReflection),
+  );
 }
 
 export function transformBounds(bounds: Bounds, matrix: Matrix): Bounds {

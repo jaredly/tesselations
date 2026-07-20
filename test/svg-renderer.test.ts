@@ -4,6 +4,7 @@ import test from "node:test";
 
 import type { Board } from "../src/model/board.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
+import { nativePathLength } from "../src/svg/path.js";
 import { renderBoardSvg } from "../src/svg/render-board.js";
 
 function useCount(svg: string): number {
@@ -63,7 +64,7 @@ test("empty and malformed cells are blank without collapsing board bounds", () =
   assert.equal(useCount(empty), 0);
   const viewBox = empty.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
   assert.equal(viewBox?.length, 4);
-  assert.ok((viewBox?.[2] ?? 0) > 2 * 12.82419301);
+  assert.ok((viewBox?.[2] ?? 0) > 2 * nativePathLength);
 
   const malformed = renderBoardSvg({
     width: 2,
@@ -85,6 +86,6 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
   assert.equal(first, second);
   assert.equal(
     createHash("sha256").update(first).digest("hex"),
-    "9454676b3822c8fc3f47c741079b3f3a3f8cb6833b9dd5dd6fc55e1610d9687a",
+    "8f6f2adb981c5b455c3faaa24982aae0cc5d7169b9094aa5a3a14807dc5d18f3",
   );
 });

@@ -71,3 +71,13 @@
   padding fix; red/blue reflection, reversed paths, and the axial layout render
   as expected. The supplied path extends far beyond its short baseline, so
   larger boards are visually dense; this follows the confirmed path contract.
+
+## Follow-up: Replacement fundamental path
+
+* Updated the conservative bounds and geometry fixtures for the translated,
+  shorter replacement curve supplied after the initial implementation.
+* Bug prevented: blue's native x-axis reflection now moves the translated
+  baseline from negative to positive y. Generalized edge mapping to use the
+  reflected endpoints, preserving the required flip-before-transform order.
+* Replaced the remaining hard-coded baseline length in renderer tests with the
+  derived `nativePathLength`.
