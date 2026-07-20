@@ -1,0 +1,335 @@
+:root {
+  color: #202428;
+  background: #f3f5f6;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app-shell {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.toolbar,
+.section-heading,
+.dialog-heading,
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolbar {
+  min-height: 48px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #d8dde0;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.toolbar-subtitle,
+.preview-mode,
+.draw-status,
+.dialog-note,
+.dialog-status {
+  color: #687078;
+  font-size: 0.82rem;
+}
+
+.draw-status {
+  min-width: 5.5rem;
+  text-align: right;
+}
+
+.toolbar-actions,
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.button,
+.icon-button {
+  min-height: 38px;
+  border: 1px solid #b7bec4;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #202428;
+}
+
+.button {
+  padding: 0 14px;
+}
+
+.button-primary {
+  border-color: #24684f;
+  background: #24684f;
+  color: #ffffff;
+}
+
+.icon-button {
+  width: 38px;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+button:hover {
+  filter: brightness(0.96);
+}
+
+button:focus-visible,
+textarea:focus-visible,
+.path-editor:focus-visible {
+  outline: 3px solid #e0a62b;
+  outline-offset: 2px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(480px, 1.4fr);
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.editor-region,
+.preview-region {
+  min-width: 0;
+}
+
+.section-heading {
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+
+.path-editor {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  max-height: 520px;
+  overflow: hidden;
+  border: 1px solid #c7cdd1;
+  border-radius: 6px;
+  background: #ffffff;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.editor-hit-area {
+  fill: transparent;
+}
+
+.editor-baseline {
+  stroke: #c4c9cd;
+  stroke-dasharray: 4 5;
+  stroke-width: 1.5;
+}
+
+.editor-path {
+  fill: none;
+  stroke: #202428;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.endpoint circle {
+  fill: #ffffff;
+  stroke: #202428;
+  stroke-width: 2;
+}
+
+.endpoint text {
+  fill: #202428;
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.tile-preview {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #d1d6da;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.tile-preview svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.tile-preview figcaption {
+  border-top: 1px solid #e3e6e8;
+  padding: 7px 9px;
+  color: #4d555b;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-guide {
+  fill: none;
+  stroke: #d8dde0;
+  stroke-width: 0.025;
+}
+
+.preview-edge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 0.045;
+}
+
+.path-dialog {
+  width: min(620px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid #aeb5ba;
+  border-radius: 8px;
+  color: #202428;
+}
+
+.path-dialog::backdrop {
+  background: rgb(32 36 40 / 45%);
+}
+
+.dialog-frame {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+
+.dialog-frame label {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.dialog-frame textarea {
+  width: 100%;
+  min-height: 9rem;
+  max-height: min(45vh, 24rem);
+  resize: vertical;
+  border: 1px solid #aeb5ba;
+  border-radius: 5px;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.dialog-status {
+  min-height: 1.2em;
+}
+
+.dialog-status[data-kind="error"] {
+  color: #a22b26;
+}
+
+.dialog-status[data-kind="success"] {
+  color: #24684f;
+}
+
+.measurement-svg {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .tile-grid {
+    grid-template-columns: repeat(4, minmax(72px, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .app-shell {
+    padding: 14px;
+  }
+
+  .toolbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-subtitle {
+    display: none;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .button {
+    padding: 0 11px;
+  }
+
+  .toolbar-actions .button {
+    flex: 1;
+  }
+
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

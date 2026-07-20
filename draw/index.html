@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Tessera Path Studio</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="toolbar">
+        <div>
+          <h1>Tessera Path Studio</h1>
+          <p class="toolbar-subtitle">Fundamental edge path</p>
+        </div>
+        <div class="toolbar-actions" aria-label="Path actions">
+          <button id="path-data-button" class="button button-secondary" type="button" aria-haspopup="dialog" aria-controls="path-dialog">
+            Path data
+          </button>
+          <button id="clear-button" class="button button-primary" type="button" aria-controls="path-editor tile-grid">
+            Clear
+          </button>
+        </div>
+      </header>
+
+      <section class="workspace" aria-label="Path drawing workspace">
+        <div class="editor-region">
+          <div class="section-heading">
+            <h2>Draw path</h2>
+            <output id="draw-status" class="draw-status" aria-live="polite">Ready</output>
+          </div>
+          <svg
+            id="path-editor"
+            class="path-editor"
+            viewBox="0 0 320 220"
+            tabindex="0"
+            focusable="true"
+            role="img"
+            aria-labelledby="editor-title editor-description"
+          >
+            <title id="editor-title">Fundamental path editor</title>
+            <desc id="editor-description">Draw a freehand path. The endpoint nearest A becomes the start, and missing endpoint connections are added automatically.</desc>
+            <rect class="editor-hit-area" x="0" y="0" width="320" height="220"></rect>
+            <line class="editor-baseline" x1="40" y1="110" x2="280" y2="110"></line>
+            <path id="editor-path" class="editor-path" d="M 40 110 L 280 110"></path>
+            <g class="endpoint endpoint-a" aria-hidden="true">
+              <circle cx="40" cy="110" r="6"></circle>
+              <text x="40" y="91">A</text>
+            </g>
+            <g class="endpoint endpoint-b" aria-hidden="true">
+              <circle cx="280" cy="110" r="6"></circle>
+              <text x="280" y="91">B</text>
+            </g>
+          </svg>
+        </div>
+
+        <section class="preview-region" aria-labelledby="preview-heading">
+          <div class="section-heading">
+            <h2 id="preview-heading">Tile types</h2>
+            <span class="preview-mode">Rotation 0</span>
+          </div>
+          <div id="tile-grid" class="tile-grid"></div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="path-dialog" class="path-dialog" aria-labelledby="path-dialog-title">
+      <form method="dialog" class="dialog-frame">
+        <div class="dialog-heading">
+          <h2 id="path-dialog-title">Path data</h2>
+          <button class="icon-button" type="submit" aria-label="Close path data" title="Close">&times;</button>
+        </div>
+        <label for="path-data">Normalized SVG path</label>
+        <textarea id="path-data" rows="8" spellcheck="false" autocapitalize="off" aria-describedby="path-data-description dialog-status"></textarea>
+        <p class="dialog-note" id="path-data-description">Imports are sampled through the browser and may not preserve the original SVG commands.</p>
+        <output id="dialog-status" class="dialog-status" aria-live="polite"></output>
+        <div class="dialog-actions">
+          <button id="copy-button" class="button button-secondary" type="button">Copy</button>
+          <button id="import-button" class="button button-primary" type="button">Import</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -11,7 +11,9 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "draw": "bun --hot draw/server.js",
     "test": "npm run build && node --test dist/test/*.test.js",
+    "test:draw": "bun test draw/geometry.test.js",
     "tessera": "npm run build --silent && node dist/src/cli/tessera.js"
   },
   "devDependencies": {
