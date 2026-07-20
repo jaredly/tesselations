@@ -91,6 +91,19 @@ const varied = generateVariedBoard({
 });
 ```
 
+Render any board as a standalone, responsive SVG string:
+
+```ts
+import { renderBoardSvg } from "tessera";
+
+const svg = renderBoardSvg(board);
+```
+
+Empty or malformed placements are left blank, and edge mismatches do not stop
+rendering. Shared occupied edges are drawn once using the lower cell index as
+the deterministic owner. The SVG uses a `viewBox` rather than fixed pixel
+dimensions.
+
 `tileWeights` and variety scoring are preferences, not guaranteed frequencies
 or uniform random sampling. Use `tileCountBounds` for hard minimum and maximum
 counts.

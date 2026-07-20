@@ -1,4 +1,14 @@
+export const fundamentalPath = `M -0.20248701,-7.888353 C 3.0053696,-8.2234347 6.574241,-10.352643 6.3590275,-14.768381 l 0.9850995,-0.805841 0.7633972,0.369557 0.8506607,5.033963 -3.6308487,3.0741015 0.1230445,2.1539734 C 7.7000922,-6.4771975 9.860729,-7.9637461 12.621706,-7.888353`
 
-export const fundamentalPath = `M 0,0 C 3.20785661,-0.3350816999999999 6.776728009999999,-2.46429 6.561514509999999,-6.880027999999999 l 1.18758651,7.082512 0.96588421,8.25791 1.05314771,12.922316 -3.42836169,10.9624545 0.32553151,10.0423264 C 7.90257921,1.4111555000000005 10.06321601,-0.07539309999999944 12.82419301,0`
-export const p0 = {x:0,y:0}
-export const p1 = {x:50,y:0}
+export const p0 = Object.freeze({ x: -0.20248701,y:-7.888353 });
+export const p1 = Object.freeze({ x: 12.621706, y: -7.888353 });
+
+export const nativePathLength = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+
+// Conservative control-point bounds; the Bezier curves remain within this box.
+export const fundamentalPathBounds = Object.freeze({
+  minX: 0,
+  minY: -6.880027999999999,
+  maxX: 12.82419301,
+  maxY: 42.3874909,
+});

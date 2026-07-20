@@ -1,0 +1,150 @@
+import type { BoundarySign, EdgeColor } from "../model/edge.js";
+import type { Direction } from "../model/hex-grid.js";
+import { nativePathLength, p0, p1 } from "./path.js";
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Bounds {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+export interface Matrix {
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly d: number;
+  readonly e: number;
+  readonly f: number;
+}
+
+const SQRT_3 = Math.sqrt(3);
+
+function multiply(left: Matrix, right: Matrix): Matrix {
+  return {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    e: left.a * right.e + left.c * right.f + left.e,
+    f: left.b * right.e + left.d * right.f + left.f,
+  };
+}
+
+function translate(x: number, y: number): Matrix {
+  return { a: 1, b: 0, c: 0, d: 1, e: x, f: y };
+}
+
+function scale(x: number, y: number): Matrix {
+  return { a: x, b: 0, c: 0, d: y, e: 0, f: 0 };
+}
+
+function rotate(angle: number): Matrix {
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  return { a: cosine, b: sine, c: -sine, d: cosine, e: 0, f: 0 };
+}
+
+export function transformPoint(matrix: Matrix, point: Point): Point {
+  return {
+    x: matrix.a * point.x + matrix.c * point.y + matrix.e,
+    y: matrix.b * point.x + matrix.d * point.y + matrix.f,
+  };
+}
+
+export function cellCenter(q: number, r: number, sideLength = nativePathLength): Point {
+  return {
+    x: 1.5 * sideLength * q,
+    y: SQRT_3 * sideLength * (r + q / 2),
+  };
+}
+
+export function hexVertices(sideLength = nativePathLength): readonly Point[] {
+  const halfHeight = SQRT_3 * sideLength / 2;
+  return [
+    { x: sideLength, y: 0 },
+    { x: sideLength / 2, y: halfHeight },
+    { x: -sideLength / 2, y: halfHeight },
+    { x: -sideLength, y: 0 },
+    { x: -sideLength / 2, y: -halfHeight },
+    { x: sideLength / 2, y: -halfHeight },
+  ];
+}
+
+export function edgeEndpoints(
+  center: Point,
+  direction: Direction,
+  sideLength = nativePathLength,
+): readonly [Point, Point] {
+  const vertices = hexVertices(sideLength);
+  const start = vertices[direction];
+  const end = vertices[(direction + 1) % 6];
+  if (start === undefined || end === undefined) {
+    throw new RangeError(`Invalid edge direction: ${direction}`);
+  }
+  return [
+    { x: center.x + start.x, y: center.y + start.y },
+    { x: center.x + end.x, y: center.y + end.y },
+  ];
+}
+
+function baselineToEdge(start: Point, end: Point): Matrix {
+  const targetLength = Math.hypot(end.x - start.x, end.y - start.y);
+  if (!Number.isFinite(targetLength) || targetLength <= 0) {
+    throw new RangeError("An edge must have distinct finite endpoints");
+  }
+  const sourceAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  const targetAngle = Math.atan2(end.y - start.y, end.x - start.x);
+  return multiply(
+    translate(start.x, start.y),
+    multiply(
+      rotate(targetAngle - sourceAngle),
+      multiply(scale(targetLength / nativePathLength, targetLength / nativePathLength), translate(-p0.x, -p0.y)),
+    ),
+  );
+}
+
+export function edgePathTransform(
+  start: Point,
+  end: Point,
+  color: EdgeColor,
+  sign: BoundarySign,
+): Matrix {
+  const blueReflection = color === "blue" ? scale(1, -1) : scale(1, 1);
+  const reversal = sign === -1
+    ? multiply(translate(p0.x + p1.x, p0.y + p1.y), scale(-1, -1))
+    : scale(1, 1);
+  return multiply(baselineToEdge(start, end), multiply(reversal, blueReflection));
+}
+
+export function transformBounds(bounds: Bounds, matrix: Matrix): Bounds {
+  const corners = [
+    transformPoint(matrix, { x: bounds.minX, y: bounds.minY }),
+    transformPoint(matrix, { x: bounds.maxX, y: bounds.minY }),
+    transformPoint(matrix, { x: bounds.maxX, y: bounds.maxY }),
+    transformPoint(matrix, { x: bounds.minX, y: bounds.maxY }),
+  ];
+  return {
+    minX: Math.min(...corners.map((point) => point.x)),
+    minY: Math.min(...corners.map((point) => point.y)),
+    maxX: Math.max(...corners.map((point) => point.x)),
+    maxY: Math.max(...corners.map((point) => point.y)),
+  };
+}
+
+export function unionBounds(left: Bounds | undefined, right: Bounds): Bounds {
+  if (left === undefined) {
+    return right;
+  }
+  return {
+    minX: Math.min(left.minX, right.minX),
+    minY: Math.min(left.minY, right.minY),
+    maxX: Math.max(left.maxX, right.maxX),
+    maxY: Math.max(left.maxY, right.maxY),
+  };
+}

@@ -9,6 +9,7 @@ export * from "./solver/csp-solver.js";
 export * from "./solver/enumerate.js";
 export * from "./solver/generate.js";
 export * from "./solver/random.js";
+export * from "./svg/render-board.js";
 export * from "./validate/validate-board.js";
 export * from "./variety/metrics.js";
 export * from "./variety/scoring.js";
