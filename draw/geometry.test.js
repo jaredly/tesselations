@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   HEX_VERTICES,
+  SQUARE_PREVIEW_SYSTEM,
+  SQUARE_VERTICES,
   POINT_A,
   POINT_B,
   buildCompletedPath,
@@ -22,6 +24,7 @@ import {
   orientPointsTowardA,
   pathControlPoints,
   previewViewBox,
+  previewSystem,
   reshapeSegment,
   segmentFromNodes,
   serializePath,
@@ -39,6 +42,13 @@ const EXPECTED_EDGES = [
   ["red:1", "red:-1", "red:1", "blue:-1", "blue:1", "blue:-1"],
   ["red:-1", "red:1", "red:1", "blue:-1", "blue:-1", "blue:1"],
   ["red:1", "red:1", "red:1", "blue:-1", "blue:-1", "blue:-1"],
+];
+
+const EXPECTED_SQUARE_EDGES = [
+  ["red:-1", "red:-1", "blue:1", "blue:1"],
+  ["red:1", "red:-1", "blue:1", "blue:-1"],
+  ["red:-1", "red:1", "blue:-1", "blue:1"],
+  ["red:1", "red:1", "blue:-1", "blue:-1"],
 ];
 
 function expectPoint(actual, expected) {
@@ -59,6 +69,23 @@ describe("tile labels", () => {
     for (const invalid of [-1, 8, 1.5, NaN, "2"]) {
       expect(() => tileEdges(invalid)).toThrow(/0 through 7/);
     }
+  });
+
+  test("all four square types match the production bit convention", () => {
+    expect(SQUARE_VERTICES).toEqual([
+      { x: -0.5, y: -0.5 },
+      { x: 0.5, y: -0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: -0.5, y: 0.5 },
+    ]);
+    for (let tileType = 0; tileType < 4; tileType += 1) {
+      expect(tileEdges(tileType, SQUARE_PREVIEW_SYSTEM).map(
+        ({ color, sign }) => `${color}:${sign}`,
+      )).toEqual(EXPECTED_SQUARE_EDGES[tileType]);
+    }
+    expect(() => tileEdges(4, SQUARE_PREVIEW_SYSTEM)).toThrow(/0 through 3/);
+    expect(previewSystem("square")).toBe(SQUARE_PREVIEW_SYSTEM);
+    expect(() => previewSystem("triangle")).toThrow(/hex.*square/);
   });
 });
 
@@ -319,6 +346,41 @@ describe("baseline and preview transforms", () => {
     ]));
     const baselineBox = previewViewBox(baseline).split(" ").map(Number);
     const tallBox = previewViewBox(tall).split(" ").map(Number);
+    expect(baselineBox).toHaveLength(4);
+    expect(tallBox.every(Number.isFinite)).toBe(true);
+    expect(tallBox[2]).toBeGreaterThan(baselineBox[2]);
+    expect(tallBox[3]).toBeGreaterThan(baselineBox[3]);
+  });
+
+  test("square edge transforms and preview bounds use the square system", () => {
+    for (let tileType = 0; tileType < 4; tileType += 1) {
+      const edges = tileEdges(tileType, SQUARE_PREVIEW_SYSTEM);
+      for (let direction = 0; direction < SQUARE_VERTICES.length; direction += 1) {
+        const start = SQUARE_VERTICES[direction];
+        const end = SQUARE_VERTICES[(direction + 1) % SQUARE_VERTICES.length];
+        const label = edges[direction];
+        const matrix = edgeMatrix(start, end, label.color, label.sign);
+        expectPoint(
+          transformMatrixPoint(matrix, { x: 0, y: 0 }),
+          label.sign === 1 ? start : end,
+        );
+        expectPoint(
+          transformMatrixPoint(matrix, { x: 1, y: 0 }),
+          label.sign === 1 ? end : start,
+        );
+      }
+    }
+
+    const baseline = normalizeEditorPath(buildCompletedPath([]));
+    const tall = normalizeEditorPath(buildCompletedPath([
+      POINT_A,
+      { x: 160, y: -300 },
+      POINT_B,
+    ]));
+    const baselineBox = previewViewBox(baseline, { system: SQUARE_PREVIEW_SYSTEM })
+      .split(" ").map(Number);
+    const tallBox = previewViewBox(tall, { system: SQUARE_PREVIEW_SYSTEM })
+      .split(" ").map(Number);
     expect(baselineBox).toHaveLength(4);
     expect(tallBox.every(Number.isFinite)).toBe(true);
     expect(tallBox[2]).toBeGreaterThan(baselineBox[2]);

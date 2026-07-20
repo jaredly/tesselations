@@ -1,17 +1,20 @@
-import { isPlacement, type Board, type Placement } from "../model/board.js";
-import { isRotation, isTileType, ORIENTED_TILES, type Rotation, type TileType } from "../model/tile.js";
-import { ALL_STATES_MASK, stateMask } from "./bitset.js";
+import { boardShape, type Board, type Placement } from "../model/board.js";
+import type { TileShape } from "../model/shape.js";
+import { tileSystem } from "../model/tile.js";
+import type { TileSystem } from "../model/tile-system.js";
+import { allStatesMask, stateMask } from "./bitset.js";
 
 export interface GenerateOptions {
+  readonly shape?: TileShape;
   readonly width: number;
   readonly height: number;
   readonly seed?: string | number;
   readonly fixed?: ReadonlyMap<number, Placement>;
   readonly partialBoard?: Board;
-  readonly allowedTileTypes?: readonly TileType[];
-  readonly allowedRotations?: readonly Rotation[];
-  readonly tileWeights?: Partial<Record<TileType, number>>;
-  readonly tileCountBounds?: Partial<Record<TileType, TileCountBound>>;
+  readonly allowedTileTypes?: readonly number[];
+  readonly allowedRotations?: readonly number[];
+  readonly tileWeights?: Partial<Record<number, number>>;
+  readonly tileCountBounds?: Partial<Record<number, TileCountBound>>;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   readonly maxRestarts?: number;
@@ -29,6 +32,9 @@ export interface NormalizedTileCountBound {
 }
 
 export interface NormalizedOptions {
+  readonly shape: TileShape;
+  readonly system: TileSystem;
+  readonly allStatesMask: bigint;
   readonly width: number;
   readonly height: number;
   readonly cellCount: number;
@@ -51,7 +57,7 @@ function validateDimensions(width: number, height: number): void {
   }
 }
 
-function filteredMask(options: GenerateOptions): bigint {
+function filteredMask(options: GenerateOptions, system: TileSystem): bigint {
   const allowedTypes = options.allowedTileTypes === undefined
     ? null
     : new Set(options.allowedTileTypes);
@@ -59,15 +65,15 @@ function filteredMask(options: GenerateOptions): bigint {
     ? null
     : new Set(options.allowedRotations);
 
-  if (allowedTypes !== null && [...allowedTypes].some((value) => !isTileType(value))) {
+  if (allowedTypes !== null && [...allowedTypes].some((value) => !system.isTileType(value))) {
     throw new RangeError("allowedTileTypes contains an invalid tile type");
   }
-  if (allowedRotations !== null && [...allowedRotations].some((value) => !isRotation(value))) {
+  if (allowedRotations !== null && [...allowedRotations].some((value) => !system.isRotation(value))) {
     throw new RangeError("allowedRotations contains an invalid rotation");
   }
 
   let mask = 0n;
-  for (const state of ORIENTED_TILES) {
+  for (const state of system.orientedTiles) {
     const typeAllowed = allowedTypes === null || allowedTypes.has(state.tileType);
     const rotationAllowed = allowedRotations === null || allowedRotations.has(state.rotation);
     const weight = options.tileWeights?.[state.tileType] ?? 1;
@@ -78,19 +84,25 @@ function filteredMask(options: GenerateOptions): bigint {
   return mask;
 }
 
-function applyPlacement(domains: bigint[], index: number, placement: Placement): void {
+function applyPlacement(
+  domains: bigint[],
+  index: number,
+  placement: Placement,
+  system: TileSystem,
+): void {
   if (!Number.isInteger(index) || index < 0 || index >= domains.length) {
     throw new RangeError(`Fixed cell index ${index} is outside the board`);
   }
-  if (!isPlacement(placement)) {
+  if (!system.isPlacement(placement)) {
     throw new RangeError(`Fixed cell ${index} has an invalid placement`);
   }
-  const mask = stateMask(placement.tileType * 6 + placement.rotation);
+  const mask = stateMask(system.stateId(placement.tileType, placement.rotation));
   domains[index] = (domains[index] ?? 0n) & mask;
 }
 
 export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
   validateDimensions(options.width, options.height);
+  const system = tileSystem(options.shape);
   if (options.timeoutMs !== undefined && (!Number.isFinite(options.timeoutMs) || options.timeoutMs < 0)) {
     throw new RangeError("timeoutMs must be a non-negative finite number");
   }
@@ -102,25 +114,35 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
   if (!Number.isInteger(decisionLimitPerRestart) || decisionLimitPerRestart <= 0) {
     throw new RangeError("decisionLimitPerRestart must be a positive integer");
   }
-  const weights = Array.from({ length: 8 }, (_, tileType) => options.tileWeights?.[tileType as TileType] ?? 1);
+  const weights = Array.from(
+    { length: system.tileTypes.length },
+    (_, tileType) => options.tileWeights?.[tileType] ?? 1,
+  );
   if (weights.some((weight) => !Number.isFinite(weight) || weight < 0)) {
     throw new RangeError("Tile weights must be finite and non-negative");
   }
 
   const cellCount = options.width * options.height;
-  const countBounds = Array.from({ length: 8 }, (_, tileType): NormalizedTileCountBound => {
-    const bound = options.tileCountBounds?.[tileType as TileType];
-    const min = bound?.min ?? 0;
-    const max = bound?.max ?? cellCount;
-    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > cellCount) {
-      throw new RangeError(`Invalid tile count bound for type ${tileType}`);
-    }
-    return { min, max };
-  });
-  const allowed = filteredMask(options) & ALL_STATES_MASK;
+  const countBounds = Array.from(
+    { length: system.tileTypes.length },
+    (_, tileType): NormalizedTileCountBound => {
+      const bound = options.tileCountBounds?.[tileType];
+      const min = bound?.min ?? 0;
+      const max = bound?.max ?? cellCount;
+      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > cellCount) {
+        throw new RangeError(`Invalid tile count bound for type ${tileType}`);
+      }
+      return { min, max };
+    },
+  );
+  const systemMask = allStatesMask(system.stateCount);
+  const allowed = filteredMask(options, system) & systemMask;
   const domains = new Array<bigint>(cellCount).fill(allowed);
 
   if (options.partialBoard !== undefined) {
+    if (boardShape(options.partialBoard) !== system.shape) {
+      throw new RangeError("Partial board shape must match generation shape");
+    }
     if (options.partialBoard.width !== options.width || options.partialBoard.height !== options.height) {
       throw new RangeError("Partial board dimensions must match generation dimensions");
     }
@@ -129,14 +151,17 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
     }
     options.partialBoard.cells.forEach((placement, index) => {
       if (placement !== null) {
-        applyPlacement(domains, index, placement);
+        applyPlacement(domains, index, placement, system);
       }
     });
   }
-  options.fixed?.forEach((placement, index) => applyPlacement(domains, index, placement));
+  options.fixed?.forEach((placement, index) => applyPlacement(domains, index, placement, system));
 
   const generatedSeed = options.seed ?? `${Date.now()}-${Math.random()}`;
   return {
+    shape: system.shape,
+    system,
+    allStatesMask: systemMask,
     width: options.width,
     height: options.height,
     cellCount,

@@ -37,12 +37,12 @@ const DEFAULT_WEIGHTS: Required<VarietyWeights> = {
 
 export function scoreVariety(metrics: VarietyMetrics, weights: VarietyWeights = {}): number {
   const resolved = { ...DEFAULT_WEIGHTS, ...weights };
-  return metrics.tileTypeEntropy * resolved.tileTypeEntropy
-    + metrics.rotationEntropy * resolved.rotationEntropy
-    + metrics.equalTileNeighborPairs * resolved.equalTileNeighborPairs
-    + metrics.maximumAxisRun * resolved.maximumAxisRun
-    + metrics.repeatedNeighborhoods * resolved.repeatedNeighborhoods
-    + metrics.targetFrequencyError * resolved.targetFrequencyError;
+  return metrics.normalized.tileTypeEntropy * resolved.tileTypeEntropy
+    + metrics.normalized.rotationEntropy * resolved.rotationEntropy
+    + metrics.normalized.equalTileNeighborPairs * resolved.equalTileNeighborPairs
+    + metrics.normalized.maximumAxisRun * resolved.maximumAxisRun
+    + metrics.normalized.repeatedNeighborhoods * resolved.repeatedNeighborhoods
+    + metrics.normalized.targetFrequencyError * resolved.targetFrequencyError;
 }
 
 export function generateVariedBoard(options: GenerateVariedOptions): VariedGenerateResult {

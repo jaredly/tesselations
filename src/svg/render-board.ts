@@ -1,16 +1,15 @@
-import { isPlacement, type Board } from "../model/board.js";
-import { DIRECTIONS, coordinates, neighborIndex } from "../model/hex-grid.js";
-import { orientedTile } from "../model/tile.js";
+import { boardShape, isPlacementForShape, type Board } from "../model/board.js";
+import { coordinates } from "../model/hex-grid.js";
+import { tileSystem } from "../model/tile.js";
 import {
-  cellCenter,
-  edgeEndpoints,
   edgePathTransform,
-  hexVertices,
+  renderLayout,
   transformBounds,
   transformOpenPath,
   unionBounds,
   type Bounds,
   type Matrix,
+  type RenderLayout,
 } from "./geometry.js";
 import { colors } from "./colors.js";
 import {
@@ -77,12 +76,12 @@ function matrixAttribute(matrix: Matrix): string {
   ].map(formatNumber).join(" ")})`;
 }
 
-function boardBounds(board: Board): Bounds {
+function boardBounds(board: Board, layout: RenderLayout): Bounds {
   let bounds: Bounds | undefined;
-  const vertices = hexVertices();
+  const vertices = layout.vertices();
   for (let index = 0; index < board.cells.length; index += 1) {
     const [q, r] = coordinates(board.width, index);
-    const center = cellCenter(q, r);
+    const center = layout.cellCenter(q, r);
     for (const vertex of vertices) {
       bounds = unionBounds(bounds, {
         minX: center.x + vertex.x,
@@ -111,32 +110,38 @@ function assertRenderableDimensions(board: Board): void {
 
 export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}): string {
   assertRenderableDimensions(board);
+  const shape = boardShape(board);
+  const system = tileSystem(shape);
+  const layout = renderLayout(shape);
   const edgePath = resolveEdgePath(options);
 
   const fills: string[] = [];
   const uses: string[] = [];
-  let bounds: Bounds = boardBounds(board);
+  let bounds: Bounds = boardBounds(board, layout);
   for (let index = 0; index < board.cells.length; index += 1) {
     const placement = board.cells[index];
-    if (!isPlacement(placement)) {
+    if (!isPlacementForShape(placement, shape)) {
       continue;
     }
-    const tile = orientedTile(placement.tileType, placement.rotation);
+    const tile = system.orientedTile(placement.tileType, placement.rotation);
     const [q, r] = coordinates(board.width, index);
-    const center = cellCenter(q, r);
+    const center = layout.cellCenter(q, r);
     const sides: OpenPath[] = [];
 
-    for (const direction of DIRECTIONS) {
+    for (const direction of system.directions) {
       const label = tile.edges[direction];
-      const [start, end] = edgeEndpoints(center, direction);
+      if (label === undefined) {
+        throw new RangeError(`Missing ${shape} edge ${direction}`);
+      }
+      const [start, end] = layout.edgeEndpoints(center, direction);
       const matrix = edgePathTransform(start, end, label.color, label.sign);
       bounds = unionBounds(bounds, transformBounds(edgePath.bounds, matrix));
       const sourcePath = label.sign === -1 ? edgePath.reversedPath : edgePath.path;
       sides.push(transformOpenPath(sourcePath, matrix));
 
-      const adjacentIndex = neighborIndex(board.width, board.height, index, direction);
+      const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
       const adjacent = adjacentIndex === null ? null : board.cells[adjacentIndex];
-      if (isPlacement(adjacent) && adjacentIndex !== null && adjacentIndex < index) {
+      if (isPlacementForShape(adjacent, shape) && adjacentIndex !== null && adjacentIndex < index) {
         continue;
       }
       uses.push(

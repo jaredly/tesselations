@@ -1,5 +1,4 @@
 import {
-  HEX_VERTICES,
   POINT_A,
   POINT_B,
   SAMPLE_DISTANCE,
@@ -19,6 +18,7 @@ import {
   nodesToPath,
   normalizeEditorPath,
   orientPointsTowardA,
+  previewSystem,
   previewViewBox,
   reshapeSegment,
   segmentFromNodes,
@@ -39,6 +39,7 @@ const editor = document.querySelector("#path-editor");
 const editorPath = document.querySelector("#editor-path");
 const editorHeading = document.querySelector("#editor-heading");
 const editorDescription = document.querySelector("#editor-description");
+const editorBounds = document.querySelector("#editor-bounds");
 const segmentHitLayer = document.querySelector("#segment-hit-layer");
 const handleLineLayer = document.querySelector("#handle-line-layer");
 const handleLayer = document.querySelector("#handle-layer");
@@ -46,6 +47,8 @@ const anchorLayer = document.querySelector("#anchor-layer");
 const tileGrid = document.querySelector("#tile-grid");
 const pathModeButton = document.querySelector("#path-mode-button");
 const drawModeButton = document.querySelector("#draw-mode-button");
+const hexShapeButton = document.querySelector("#hex-shape-button");
+const squareShapeButton = document.querySelector("#square-shape-button");
 const undoButton = document.querySelector("#undo-button");
 const redoButton = document.querySelector("#redo-button");
 const deleteModeButton = document.querySelector("#delete-mode-button");
@@ -60,6 +63,7 @@ const copyButton = document.querySelector("#copy-button");
 const dialogStatus = document.querySelector("#dialog-status");
 
 const state = {
+  shape: "hex",
   mode: "path",
   nodes: createBaselineNodes(),
   rawPoints: [],
@@ -107,16 +111,19 @@ function setDialogStatus(message, kind = "") {
   dialogStatus.dataset.kind = kind;
 }
 
-function hexPoints() {
-  return HEX_VERTICES.map((point) => `${point.x},${point.y}`).join(" ");
+function previewPoints(system) {
+  return system.vertices.map((point) => `${point.x},${point.y}`).join(" ");
 }
 
 function createPreviews() {
   if (!tileGrid) {
     return;
   }
+  const system = previewSystem(state.shape);
   tileGrid.replaceChildren();
-  for (let tileType = 0; tileType < 8; tileType += 1) {
+  previewSources.length = 0;
+  previewSvgs.length = 0;
+  for (let tileType = 0; tileType < system.typeCount; tileType += 1) {
     const figure = document.createElement("figure");
     figure.className = "tile-preview";
     const svg = svgElement("svg", {
@@ -126,16 +133,16 @@ function createPreviews() {
       preserveAspectRatio: "xMidYMid meet",
     });
     const defs = svgElement("defs");
-    const sourceId = `tile-path-${tileType}`;
+    const sourceId = `${state.shape}-tile-path-${tileType}`;
     const source = svgElement("path", { id: sourceId, d: state.normalizedPathData });
     defs.append(source);
-    svg.append(defs, svgElement("polygon", { class: "preview-guide", points: hexPoints() }));
+    svg.append(defs, svgElement("polygon", { class: "preview-guide", points: previewPoints(system) }));
 
-    const edges = tileEdges(tileType);
-    for (let direction = 0; direction < 6; direction += 1) {
+    const edges = tileEdges(tileType, system);
+    for (let direction = 0; direction < system.vertices.length; direction += 1) {
       const label = edges[direction];
-      const start = HEX_VERTICES[direction];
-      const end = HEX_VERTICES[(direction + 1) % 6];
+      const start = system.vertices[direction];
+      const end = system.vertices[(direction + 1) % system.vertices.length];
       svg.append(svgElement("use", {
         href: `#${sourceId}`,
         class: "preview-edge",
@@ -258,6 +265,8 @@ function updateControls() {
   const pathMode = state.mode === "path";
   pathModeButton?.setAttribute("aria-pressed", String(pathMode));
   drawModeButton?.setAttribute("aria-pressed", String(!pathMode));
+  hexShapeButton?.setAttribute("aria-pressed", String(state.shape === "hex"));
+  squareShapeButton?.setAttribute("aria-pressed", String(state.shape === "square"));
   undoButton && (undoButton.disabled = state.history.past.length === 0);
   redoButton && (redoButton.disabled = state.history.future.length === 0);
   if (deleteModeButton) {
@@ -290,7 +299,10 @@ function render() {
   editorPath?.setAttribute("d", serializePath(path));
   renderPathOverlays();
 
-  const viewBox = previewViewBox(normalized, { strokeWidth: PREVIEW_STROKE_WIDTH });
+  const viewBox = previewViewBox(normalized, {
+    strokeWidth: PREVIEW_STROKE_WIDTH,
+    system: previewSystem(state.shape),
+  });
   for (const source of previewSources) {
     source.setAttribute("d", state.normalizedPathData);
   }
@@ -398,6 +410,38 @@ function switchMode(mode) {
   state.history = { past: [], future: [] };
   state.pathDataDirty = false;
   setStatus(mode === "path" ? "Path mode" : "Draw mode");
+  render();
+}
+
+function cancelInteraction() {
+  const interaction = state.interaction;
+  if (!interaction) {
+    return;
+  }
+  state.interaction = null;
+  releaseInteractionPointer(interaction);
+  if (interaction.kind === "draw") {
+    restoreSnapshot(interaction.before);
+  } else {
+    state.nodes = cloneNodes(interaction.startNodes);
+  }
+}
+
+function switchShape(shape) {
+  if ((shape !== "hex" && shape !== "square") || shape === state.shape) {
+    return;
+  }
+  cancelInteraction();
+  state.shape = shape;
+  state.lastTouchTap = null;
+  editorBounds?.setAttribute(
+    "d",
+    shape === "square"
+      ? "M 40 210 L 160 90 L 280 210 L 160 330 Z"
+      : "M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z",
+  );
+  createPreviews();
+  setStatus(shape === "square" ? "Square tiles" : "Hex tiles");
   render();
 }
 
@@ -706,6 +750,8 @@ editor?.addEventListener("contextmenu", (event) => {
 
 pathModeButton?.addEventListener("click", () => switchMode("path"));
 drawModeButton?.addEventListener("click", () => switchMode("draw"));
+hexShapeButton?.addEventListener("click", () => switchShape("hex"));
+squareShapeButton?.addEventListener("click", () => switchShape("square"));
 undoButton?.addEventListener("click", undo);
 redoButton?.addEventListener("click", redo);
 deleteModeButton?.addEventListener("click", () => {

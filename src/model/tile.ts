@@ -1,5 +1,13 @@
 import type { BoundarySign, EdgeLabel } from "./edge.js";
-import type { Direction } from "./hex-grid.js";
+import { DIRECTIONS, FORWARD_DIRECTIONS, neighborIndex, opposite, type Direction } from "./hex-grid.js";
+import { resolveShape, type TileShape } from "./shape.js";
+import {
+  SQUARE_DIRECTIONS,
+  SQUARE_FORWARD_DIRECTIONS,
+  squareNeighborIndex,
+  squareOpposite,
+} from "./square-grid.js";
+import type { SystemOrientedTile, TileSystem } from "./tile-system.js";
 
 export type TileType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type Rotation = 0 | 1 | 2 | 3 | 4 | 5;
@@ -47,7 +55,7 @@ function rotateEdges(edges: OrientedTile["edges"], rotation: Rotation): Oriented
   }) as unknown as OrientedTile["edges"];
 }
 
-export function stateId(tileType: TileType, rotation: Rotation): number {
+export function stateId(tileType: number, rotation: number): number {
   return tileType * 6 + rotation;
 }
 
@@ -71,7 +79,10 @@ export const ORIENTED_TILES: readonly OrientedTile[] = Object.freeze(
   }),
 );
 
-export function orientedTile(tileType: TileType, rotation: Rotation): OrientedTile {
+export function orientedTile(tileType: number, rotation: number): OrientedTile {
+  if (!isTileType(tileType) || !isRotation(rotation)) {
+    throw new RangeError(`Invalid oriented tile: ${tileType}/${rotation}`);
+  }
   const tile = ORIENTED_TILES[stateId(tileType, rotation)];
   if (tile === undefined) {
     throw new RangeError(`Invalid oriented tile: ${tileType}/${rotation}`);
@@ -80,5 +91,150 @@ export function orientedTile(tileType: TileType, rotation: Rotation): OrientedTi
 }
 
 export function edgeAt(tile: OrientedTile, direction: Direction): EdgeLabel {
-  return tile.edges[direction];
+  const edge = tile.edges[direction];
+  if (edge === undefined) {
+    throw new RangeError(`Invalid edge direction: ${direction}`);
+  }
+  return edge;
+}
+
+function systemPlacementGuard(
+  value: unknown,
+  isSystemTileType: (candidate: unknown) => boolean,
+  isSystemRotation: (candidate: unknown) => boolean,
+): value is { readonly tileType: number; readonly rotation: number } {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return isSystemTileType(candidate["tileType"]) && isSystemRotation(candidate["rotation"]);
+}
+
+function createTileSystem(
+  shape: TileShape,
+  directions: readonly number[],
+  forwardDirections: readonly number[],
+  tileTypes: readonly number[],
+  rotations: readonly number[],
+  baseEdgeFactory: (tileType: number) => readonly EdgeLabel[],
+  oppositeDirection: (direction: number) => number,
+  neighbor: (width: number, height: number, index: number, direction: number) => number | null,
+): TileSystem {
+  const rotationCount = rotations.length;
+  const isSystemTileType = (value: unknown): value is number => (
+    Number.isInteger(value) && typeof value === "number" && tileTypes.includes(value)
+  );
+  const isSystemRotation = (value: unknown): value is number => (
+    Number.isInteger(value) && typeof value === "number" && rotations.includes(value)
+  );
+  const calculateStateId = (tileType: number, rotation: number): number => (
+    tileType * rotationCount + rotation
+  );
+  const orientedTiles = Object.freeze(tileTypes.flatMap((tileType) => {
+    const edges = baseEdgeFactory(tileType);
+    return rotations.map((rotation): SystemOrientedTile => Object.freeze({
+      stateId: calculateStateId(tileType, rotation),
+      tileType,
+      rotation,
+      edges: Object.freeze(directions.map((worldEdge) => {
+        const sourceEdge = (worldEdge - rotation + directions.length) % directions.length;
+        const edge = edges[sourceEdge];
+        if (edge === undefined) {
+          throw new RangeError(`Missing ${shape} edge ${sourceEdge}`);
+        }
+        return edge;
+      })),
+    }));
+  }));
+
+  const system: TileSystem = {
+    shape,
+    directions,
+    forwardDirections,
+    tileTypes,
+    rotations,
+    rotationCount,
+    stateCount: orientedTiles.length,
+    orientedTiles,
+    opposite(direction) {
+      if (!directions.includes(direction)) {
+        throw new RangeError(`Invalid ${shape} direction: ${direction}`);
+      }
+      return oppositeDirection(direction);
+    },
+    neighborIndex(width, height, index, direction) {
+      if (!directions.includes(direction)) {
+        return null;
+      }
+      return neighbor(width, height, index, direction);
+    },
+    stateId(tileType, rotation) {
+      if (!isSystemTileType(tileType) || !isSystemRotation(rotation)) {
+        throw new RangeError(`Invalid ${shape} oriented tile: ${tileType}/${rotation}`);
+      }
+      return calculateStateId(tileType, rotation);
+    },
+    isTileType: isSystemTileType,
+    isRotation: isSystemRotation,
+    isPlacement(value): value is { readonly tileType: number; readonly rotation: number } {
+      return systemPlacementGuard(value, isSystemTileType, isSystemRotation);
+    },
+    orientedTile(tileType, rotation) {
+      const tile = orientedTiles[system.stateId(tileType, rotation)];
+      if (tile === undefined) {
+        throw new RangeError(`Invalid ${shape} oriented tile: ${tileType}/${rotation}`);
+      }
+      return tile;
+    },
+  };
+  return Object.freeze(system);
+}
+
+function hexBaseEdges(tileType: number): readonly EdgeLabel[] {
+  return baseEdges(tileType as TileType);
+}
+
+function squareBaseEdges(tileType: number): readonly EdgeLabel[] {
+  const s0 = bitSign(tileType as TileType, 0);
+  const s1 = bitSign(tileType as TileType, 1);
+  return [
+    { color: "red", sign: s0 },
+    { color: "red", sign: s1 },
+    { color: "blue", sign: -s1 as BoundarySign },
+    { color: "blue", sign: -s0 as BoundarySign },
+  ];
+}
+
+export const HEX_SYSTEM = createTileSystem(
+  "hex",
+  DIRECTIONS,
+  FORWARD_DIRECTIONS,
+  TILE_TYPES,
+  ROTATIONS,
+  hexBaseEdges,
+  (direction) => opposite(direction as Direction),
+  (width, height, index, direction) => neighborIndex(width, height, index, direction as Direction),
+);
+
+export const SQUARE_TILE_TYPES = [0, 1, 2, 3] as const;
+export const SQUARE_ROTATIONS = [0, 1, 2, 3] as const;
+
+export const SQUARE_SYSTEM = createTileSystem(
+  "square",
+  SQUARE_DIRECTIONS,
+  SQUARE_FORWARD_DIRECTIONS,
+  SQUARE_TILE_TYPES,
+  SQUARE_ROTATIONS,
+  squareBaseEdges,
+  (direction) => squareOpposite(direction as 0 | 1 | 2 | 3),
+  (width, height, index, direction) => squareNeighborIndex(
+    width,
+    height,
+    index,
+    direction as 0 | 1 | 2 | 3,
+  ),
+);
+
+export function tileSystem(shape?: TileShape): TileSystem {
+  return resolveShape(shape) === "square" ? SQUARE_SYSTEM : HEX_SYSTEM;
 }

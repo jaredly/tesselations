@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 
 import { boardDocument, parseBoard, type Board } from "../model/board.js";
+import { resolveShape, type TileShape } from "../model/shape.js";
 import { enumerateBoards } from "../solver/enumerate.js";
 import { generateBoard } from "../solver/generate.js";
 import type { GenerateOptions } from "../solver/constraints.js";
@@ -71,6 +72,17 @@ function fileFlag(flags: ParsedArguments["flags"], name: string): string | undef
   return value;
 }
 
+function shapeFlag(
+  flags: ParsedArguments["flags"],
+  configValue: unknown,
+): TileShape {
+  const value = flags.get("shape");
+  if (value === true) {
+    throw new Error("--shape requires hex or square");
+  }
+  return resolveShape(value ?? configValue);
+}
+
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8")) as unknown;
 }
@@ -97,6 +109,7 @@ async function generationOptions(parsed: ParsedArguments): Promise<GenerateOptio
 
   return {
     ...(config as unknown as GenerateOptions),
+    shape: shapeFlag(parsed.flags, config["shape"]),
     width,
     height,
     ...(seedFlag === undefined ? {} : { seed: String(seedFlag) }),
@@ -113,8 +126,8 @@ function usage(): string {
   return [
     "Usage:",
     "  tessera validate <board.json> [--svg <file>] [--path <file>]",
-    "  tessera generate --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>]",
-    "  tessera enumerate --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+    "  tessera generate [--shape <hex|square>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>]",
+    "  tessera enumerate [--shape <hex|square>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
     "",
     "  --path requires --svg and supplies studio-exported SVG path data",
   ].join("\n");
@@ -173,7 +186,7 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
     command: "generate",
     status: result.status,
     seed: result.seed,
-    settings: { width: options.width, height: options.height },
+    settings: { shape: options.shape, width: options.width, height: options.height },
     stats: result.stats,
     ...(metrics === undefined ? {} : { metrics }),
     ...(variedResult === undefined

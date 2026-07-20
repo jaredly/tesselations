@@ -190,4 +190,104 @@ test("help documents SVG output for single-board commands", async () => {
   assert.doesNotMatch(result.stdout, /enumerate .*--svg/);
   assert.doesNotMatch(result.stdout, /enumerate .*--path/);
   assert.match(result.stdout, /--path requires --svg/);
+  assert.match(result.stdout, /--shape <hex\|square>/);
+});
+
+test("CLI defaults to hex and emits explicit resolved shape", async () => {
+  const result = await runCli(["generate", "--width", "1", "--height", "1", "--seed", "shape-default"]);
+  assert.equal(result.code, 0, result.stderr);
+  const json = JSON.parse(result.stdout) as {
+    settings: { shape: string };
+    board: { shape: string };
+  };
+  assert.equal(json.settings.shape, "hex");
+  assert.equal(json.board.shape, "hex");
+});
+
+test("square generation composes with SVG and custom paths", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const svgPath = join(directory, "square.svg");
+    const pathPath = join(directory, "edge.path");
+    await writeFile(pathPath, "M 0 0 C .2 -.4 .8 -.4 1 0", "utf8");
+    const result = await runCli([
+      "generate", "--shape", "square", "--width", "2", "--height", "1",
+      "--seed", "square-cli", "--svg", svgPath, "--path", pathPath,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const json = JSON.parse(result.stdout) as {
+      settings: { shape: string };
+      board: { shape: string };
+      metrics: { tileTypeCounts: unknown[]; rotationCounts: unknown[] };
+    };
+    assert.equal(json.settings.shape, "square");
+    assert.equal(json.board.shape, "square");
+    assert.equal(json.metrics.tileTypeCounts.length, 4);
+    assert.equal(json.metrics.rotationCounts.length, 4);
+    assert.equal((await readFile(svgPath, "utf8")).match(/<use /g)?.length, 7);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("shape config is supported and explicit CLI shape wins", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const configPath = join(directory, "config.json");
+    await writeFile(configPath, JSON.stringify({ shape: "square", width: 1, height: 1, seed: "config-shape" }), "utf8");
+    const configured = await runCli(["generate", "--config", configPath]);
+    assert.equal(configured.code, 0, configured.stderr);
+    assert.equal((JSON.parse(configured.stdout) as { board: { shape: string } }).board.shape, "square");
+
+    const overridden = await runCli(["generate", "--config", configPath, "--shape", "hex"]);
+    assert.equal(overridden.code, 0, overridden.stderr);
+    assert.equal((JSON.parse(overridden.stdout) as { board: { shape: string } }).board.shape, "hex");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("square enumeration emits square boards and shape errors are clear", async () => {
+  const enumerated = await runCli([
+    "enumerate", "--shape", "square", "--width", "1", "--height", "1",
+    "--max-solutions", "2", "--seed", "square-enumerate",
+  ]);
+  assert.equal(enumerated.code, 0, enumerated.stderr);
+  const lines = enumerated.stdout.trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+  assert.equal((lines[0]?.["board"] as { shape: string }).shape, "square");
+  assert.equal(lines.at(-1)?.["solutionCount"], 2);
+
+  const bare = await runCli(["generate", "--shape", "--width", "1", "--height", "1"]);
+  assert.equal(bare.code, 1);
+  assert.match(bare.stderr, /--shape requires hex or square/);
+
+  const invalid = await runCli(["generate", "--shape", "triangle", "--width", "1", "--height", "1"]);
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.stderr, /Shape must be "hex" or "square"/);
+});
+
+test("validate reads square shape from JSON and legacy JSON remains hex", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const squarePath = join(directory, "square.json");
+    await writeFile(squarePath, JSON.stringify({
+      shape: "square",
+      width: 1,
+      height: 1,
+      cells: [{ tileType: 3, rotation: 3 }],
+    }), "utf8");
+    const square = await runCli(["validate", squarePath, "--require-complete"]);
+    assert.equal(square.code, 0, square.stderr);
+
+    const legacyPath = join(directory, "legacy.json");
+    await writeFile(legacyPath, JSON.stringify({
+      width: 1,
+      height: 1,
+      cells: [{ tileType: 7, rotation: 5 }],
+    }), "utf8");
+    const legacy = await runCli(["validate", legacyPath, "--require-complete"]);
+    assert.equal(legacy.code, 0, legacy.stderr);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

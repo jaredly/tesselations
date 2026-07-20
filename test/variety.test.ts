@@ -74,3 +74,57 @@ test("preferred tile weights remain deterministic but do not become hard counts"
   assert.deepEqual(first.board, second.board);
   assert.equal(first.status, "solved");
 });
+
+test("square variety metrics use four buckets and normalized components", () => {
+  const board: Board = {
+    shape: "square",
+    width: 2,
+    height: 2,
+    cells: [
+      { tileType: 0, rotation: 0 },
+      { tileType: 1, rotation: 1 },
+      { tileType: 2, rotation: 2 },
+      { tileType: 3, rotation: 3 },
+    ],
+  };
+  const metrics = calculateVarietyMetrics(board, [1, 1, 1, 1]);
+  assert.deepEqual(metrics.tileTypeCounts, [1, 1, 1, 1]);
+  assert.deepEqual(metrics.rotationCounts, [1, 1, 1, 1]);
+  assert.equal(metrics.normalized.tileTypeEntropy, 1);
+  assert.equal(metrics.normalized.rotationEntropy, 1);
+  for (const value of Object.values(metrics.normalized)) {
+    assert.ok(Number.isFinite(value));
+    assert.ok(value >= 0 && value <= 1, String(value));
+  }
+  assert.throws(
+    () => calculateVarietyMetrics(board, [1, 1, 1, 1, 1, 1, 1, 1]),
+    /contain 4/,
+  );
+});
+
+test("normalized metrics handle empty square boards without division by zero", () => {
+  const metrics = calculateVarietyMetrics({
+    shape: "square",
+    width: 2,
+    height: 2,
+    cells: [null, null, null, null],
+  });
+  assert.deepEqual(Object.values(metrics.normalized), [0, 0, 0, 0, 0, 0]);
+  assert.equal(scoreVariety(metrics), 0);
+});
+
+test("square candidate scoring is normalized and deterministic", () => {
+  const options = {
+    shape: "square",
+    width: 6,
+    height: 5,
+    seed: "square-pool",
+    candidateCount: 4,
+  } as const;
+  const first = generateVariedBoard(options);
+  const second = generateVariedBoard(options);
+  assert.deepEqual(first.board, second.board);
+  assert.equal(first.score, second.score);
+  assert.equal(first.metrics?.tileTypeCounts.length, 4);
+  assert.equal(first.metrics?.rotationCounts.length, 4);
+});

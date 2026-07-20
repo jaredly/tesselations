@@ -15,6 +15,12 @@ export const HEX_VERTICES = Object.freeze([
   Object.freeze({ x: -0.5, y: -SQRT_3 / 2 }),
   Object.freeze({ x: 0.5, y: -SQRT_3 / 2 }),
 ]);
+export const SQUARE_VERTICES = Object.freeze([
+  Object.freeze({ x: -0.5, y: -0.5 }),
+  Object.freeze({ x: 0.5, y: -0.5 }),
+  Object.freeze({ x: 0.5, y: 0.5 }),
+  Object.freeze({ x: -0.5, y: 0.5 }),
+]);
 
 export function isFinitePoint(point) {
   return point !== null
@@ -274,7 +280,7 @@ function bitSign(tileType, bit) {
   return (tileType & (1 << bit)) === 0 ? -1 : 1;
 }
 
-export function tileEdges(tileType) {
+function hexTileEdges(tileType) {
   if (!Number.isInteger(tileType) || tileType < 0 || tileType > 7) {
     throw new RangeError("tileType must be an integer from 0 through 7");
   }
@@ -289,6 +295,50 @@ export function tileEdges(tileType) {
     { color: "blue", sign: -s1 },
     { color: "blue", sign: -s0 },
   ];
+}
+
+function squareTileEdges(tileType) {
+  if (!Number.isInteger(tileType) || tileType < 0 || tileType > 3) {
+    throw new RangeError("tileType must be an integer from 0 through 3");
+  }
+  const s0 = bitSign(tileType, 0);
+  const s1 = bitSign(tileType, 1);
+  return [
+    { color: "red", sign: s0 },
+    { color: "red", sign: s1 },
+    { color: "blue", sign: -s1 },
+    { color: "blue", sign: -s0 },
+  ];
+}
+
+export const HEX_PREVIEW_SYSTEM = Object.freeze({
+  shape: "hex",
+  vertices: HEX_VERTICES,
+  typeCount: 8,
+  minimumHalfExtent: 1.08,
+  tileEdges: hexTileEdges,
+});
+
+export const SQUARE_PREVIEW_SYSTEM = Object.freeze({
+  shape: "square",
+  vertices: SQUARE_VERTICES,
+  typeCount: 4,
+  minimumHalfExtent: 0.58,
+  tileEdges: squareTileEdges,
+});
+
+export function previewSystem(shape = "hex") {
+  if (shape === "hex") {
+    return HEX_PREVIEW_SYSTEM;
+  }
+  if (shape === "square") {
+    return SQUARE_PREVIEW_SYSTEM;
+  }
+  throw new RangeError('shape must be "hex" or "square"');
+}
+
+export function tileEdges(tileType, system = HEX_PREVIEW_SYSTEM) {
+  return system.tileEdges(tileType);
 }
 
 export function edgeMatrix(start, end, color, sign) {
@@ -620,21 +670,26 @@ export function reshapeSegment(nodes, segmentIndex, t, delta) {
   return validateNodes(result);
 }
 
-export function previewViewBox(path, { padding = 0.14, strokeWidth = 0.045 } = {}) {
+export function previewViewBox(
+  path,
+  { padding = 0.14, strokeWidth = 0.045, system = HEX_PREVIEW_SYSTEM } = {},
+) {
   if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(strokeWidth) || strokeWidth < 0) {
     throw new RangeError("preview padding and stroke width must be non-negative");
   }
   const sourcePoints = pathControlPoints(path);
-  let minX = -1;
-  let minY = -SQRT_3 / 2;
-  let maxX = 1;
-  let maxY = SQRT_3 / 2;
+  const xs = system.vertices.map(({ x }) => x);
+  const ys = system.vertices.map(({ y }) => y);
+  let minX = Math.min(...xs);
+  let minY = Math.min(...ys);
+  let maxX = Math.max(...xs);
+  let maxY = Math.max(...ys);
 
-  for (let tileType = 0; tileType < 8; tileType += 1) {
-    const edges = tileEdges(tileType);
-    for (let direction = 0; direction < 6; direction += 1) {
-      const start = HEX_VERTICES[direction];
-      const end = HEX_VERTICES[(direction + 1) % 6];
+  for (let tileType = 0; tileType < system.typeCount; tileType += 1) {
+    const edges = tileEdges(tileType, system);
+    for (let direction = 0; direction < system.vertices.length; direction += 1) {
+      const start = system.vertices[direction];
+      const end = system.vertices[(direction + 1) % system.vertices.length];
       const label = edges[direction];
       const matrix = edgeMatrix(start, end, label.color, label.sign);
       for (const sourcePoint of sourcePoints) {
@@ -648,9 +703,13 @@ export function previewViewBox(path, { padding = 0.14, strokeWidth = 0.045 } = {
   }
 
   const inset = padding + strokeWidth / 2;
-  minX = Math.min(minX, -1.08) - inset;
-  minY = Math.min(minY, -1.08) - inset;
-  maxX = Math.max(maxX, 1.08) + inset;
-  maxY = Math.max(maxY, 1.08) + inset;
+  minX = Math.min(minX, -system.minimumHalfExtent);
+  minY = Math.min(minY, -system.minimumHalfExtent);
+  maxX = Math.max(maxX, system.minimumHalfExtent);
+  maxY = Math.max(maxY, system.minimumHalfExtent);
+  minX -= inset;
+  minY -= inset;
+  maxX += inset;
+  maxY += inset;
   return `${formatNumber(minX)} ${formatNumber(minY)} ${formatNumber(maxX - minX)} ${formatNumber(maxY - minY)}`;
 }

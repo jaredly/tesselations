@@ -15,6 +15,10 @@
           <p class="toolbar-subtitle">Fundamental edge path</p>
         </div>
         <div class="toolbar-controls">
+          <div class="mode-control shape-control" role="group" aria-label="Tile shape">
+            <button id="hex-shape-button" class="mode-button" type="button" aria-pressed="true">Hex</button>
+            <button id="square-shape-button" class="mode-button" type="button" aria-pressed="false">Square</button>
+          </div>
           <div class="mode-control" role="group" aria-label="Editing mode">
             <button id="path-mode-button" class="mode-button" type="button" aria-pressed="true">Path</button>
             <button id="draw-mode-button" class="mode-button" type="button" aria-pressed="false">Draw</button>
@@ -51,7 +55,7 @@
             <title id="editor-title">Fundamental path editor</title>
             <desc id="editor-description">Edit a cubic path by moving anchors, controls, or the curve itself.</desc>
             <rect class="editor-hit-area" x="0" y="0" width="320" height="420"></rect>
-            <path class="editor-bounds" d="M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z"></path>
+            <path id="editor-bounds" class="editor-bounds" d="M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z"></path>
             <line class="editor-baseline" x1="40" y1="210" x2="280" y2="210"></line>
             <path id="editor-path" class="editor-path" d="M 40 210 L 280 210"></path>
             <g id="segment-hit-layer" class="segment-hit-layer"></g>

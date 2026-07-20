@@ -1,5 +1,7 @@
 import type { BoundarySign, EdgeColor } from "../model/edge.js";
 import type { Direction } from "../model/hex-grid.js";
+import type { TileShape } from "../model/shape.js";
+import type { SquareDirection } from "../model/square-grid.js";
 import { nativePathLength, p0, p1, type OpenPath } from "./path.js";
 
 export interface Point {
@@ -21,6 +23,13 @@ export interface Matrix {
   readonly d: number;
   readonly e: number;
   readonly f: number;
+}
+
+export interface RenderLayout {
+  readonly shape: TileShape;
+  cellCenter(q: number, r: number, sideLength?: number): Point;
+  vertices(sideLength?: number): readonly Point[];
+  edgeEndpoints(center: Point, direction: number, sideLength?: number): readonly [Point, Point];
 }
 
 const SQRT_3 = Math.sqrt(3);
@@ -93,14 +102,27 @@ export function hexVertices(sideLength = nativePathLength): readonly Point[] {
   ];
 }
 
-export function edgeEndpoints(
+export function squareCellCenter(q: number, r: number, sideLength = nativePathLength): Point {
+  return { x: sideLength * q, y: sideLength * r };
+}
+
+export function squareVertices(sideLength = nativePathLength): readonly Point[] {
+  const half = sideLength / 2;
+  return [
+    { x: -half, y: -half },
+    { x: half, y: -half },
+    { x: half, y: half },
+    { x: -half, y: half },
+  ];
+}
+
+function endpointsFromVertices(
+  vertices: readonly Point[],
   center: Point,
-  direction: Direction,
-  sideLength = nativePathLength,
+  direction: number,
 ): readonly [Point, Point] {
-  const vertices = hexVertices(sideLength);
   const start = vertices[direction];
-  const end = vertices[(direction + 1) % 6];
+  const end = vertices[(direction + 1) % vertices.length];
   if (start === undefined || end === undefined) {
     throw new RangeError(`Invalid edge direction: ${direction}`);
   }
@@ -108,6 +130,44 @@ export function edgeEndpoints(
     { x: center.x + start.x, y: center.y + start.y },
     { x: center.x + end.x, y: center.y + end.y },
   ];
+}
+
+export function edgeEndpoints(
+  center: Point,
+  direction: Direction,
+  sideLength = nativePathLength,
+): readonly [Point, Point] {
+  return endpointsFromVertices(hexVertices(sideLength), center, direction);
+}
+
+export function squareEdgeEndpoints(
+  center: Point,
+  direction: SquareDirection,
+  sideLength = nativePathLength,
+): readonly [Point, Point] {
+  return endpointsFromVertices(squareVertices(sideLength), center, direction);
+}
+
+export const HEX_RENDER_LAYOUT: RenderLayout = Object.freeze<RenderLayout>({
+  shape: "hex",
+  cellCenter,
+  vertices: hexVertices,
+  edgeEndpoints(center, direction, sideLength) {
+    return edgeEndpoints(center, direction as Direction, sideLength);
+  },
+});
+
+export const SQUARE_RENDER_LAYOUT: RenderLayout = Object.freeze<RenderLayout>({
+  shape: "square",
+  cellCenter: squareCellCenter,
+  vertices: squareVertices,
+  edgeEndpoints(center, direction, sideLength) {
+    return squareEdgeEndpoints(center, direction as SquareDirection, sideLength);
+  },
+});
+
+export function renderLayout(shape: TileShape): RenderLayout {
+  return shape === "square" ? SQUARE_RENDER_LAYOUT : HEX_RENDER_LAYOUT;
 }
 
 function baselineToEdge(sourceStart: Point, sourceEnd: Point, start: Point, end: Point): Matrix {

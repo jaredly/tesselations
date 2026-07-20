@@ -1,9 +1,7 @@
 import type { Board } from "../model/board.js";
-import { DIRECTIONS, neighborIndex } from "../model/hex-grid.js";
-import { ORIENTED_TILES, TILE_TYPES } from "../model/tile.js";
 import { validateBoard } from "../validate/validate-board.js";
-import { popcount48, singletonState, stateMask, statesInMask } from "./bitset.js";
-import { COMPATIBLE } from "./compatibility.js";
+import { popcount, singletonState, stateMask, statesInMask } from "./bitset.js";
+import { compatibilityForSystem, typeMasksForSystem } from "./compatibility.js";
 import type { NormalizedOptions } from "./constraints.js";
 import { SeededRandom } from "./random.js";
 
@@ -44,10 +42,15 @@ export interface SearchOptions {
   readonly onSolution: (board: Board) => boolean;
 }
 
-function supportedNeighborStates(direction: number, sourceDomain: bigint): bigint {
+function supportedNeighborStates(
+  direction: number,
+  sourceDomain: bigint,
+  compatible: readonly (readonly bigint[])[],
+  allStatesMask: bigint,
+): bigint {
   let support = 0n;
-  for (const state of statesInMask(sourceDomain)) {
-    support |= COMPATIBLE[direction]?.[state] ?? 0n;
+  for (const state of statesInMask(sourceDomain, allStatesMask)) {
+    support |= compatible[direction]?.[state] ?? 0n;
   }
   return support;
 }
@@ -58,21 +61,19 @@ function boardFromDomains(options: NormalizedOptions, domains: readonly bigint[]
     if (state === null) {
       return null;
     }
-    const tile = ORIENTED_TILES[state];
+    const tile = options.system.orientedTiles[state];
     return tile === undefined ? null : { tileType: tile.tileType, rotation: tile.rotation };
   });
-  return { width: options.width, height: options.height, cells };
+  return { shape: options.shape, width: options.width, height: options.height, cells };
 }
-
-const TYPE_MASKS: readonly bigint[] = TILE_TYPES.map((tileType) => ORIENTED_TILES
-  .filter((state) => state.tileType === tileType)
-  .reduce((mask, state) => mask | stateMask(state.stateId), 0n));
 
 export function search(options: NormalizedOptions, searchOptions: SearchOptions): SearchResult {
   const startedAt = performance.now();
   const deadline = options.timeoutMs === undefined ? Number.POSITIVE_INFINITY : startedAt + options.timeoutMs;
   const maxSolutions = searchOptions.maxSolutions ?? Number.POSITIVE_INFINITY;
   const random = new SeededRandom(options.seed);
+  const compatible = compatibilityForSystem(options.system);
+  const typeMasks = typeMasksForSystem(options.system);
   const domains = [...options.initialDomains];
   const trail: TrailEntry[] = [];
   const stats: MutableStats = {
@@ -138,14 +139,24 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
       if (sourceDomain === 0n) {
         return false;
       }
-      for (const direction of DIRECTIONS) {
-        const adjacentIndex = neighborIndex(options.width, options.height, sourceIndex, direction);
+      for (const direction of options.system.directions) {
+        const adjacentIndex = options.system.neighborIndex(
+          options.width,
+          options.height,
+          sourceIndex,
+          direction,
+        );
         if (adjacentIndex === null) {
           continue;
         }
         stats.propagations += 1;
         const adjacentDomain = domains[adjacentIndex] ?? 0n;
-        const revised = adjacentDomain & supportedNeighborStates(direction, sourceDomain);
+        const revised = adjacentDomain & supportedNeighborStates(
+          direction,
+          sourceDomain,
+          compatible,
+          options.allStatesMask,
+        );
         if (revised === 0n) {
           return false;
         }
@@ -162,27 +173,27 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
   }
 
   function enforceCountBounds(): readonly number[] | null {
-    const assigned = new Array<number>(8).fill(0);
-    const possible: number[][] = Array.from({ length: 8 }, () => []);
+    const assigned = new Array<number>(options.system.tileTypes.length).fill(0);
+    const possible: number[][] = Array.from({ length: options.system.tileTypes.length }, () => []);
     for (let index = 0; index < domains.length; index += 1) {
       const domain = domains[index] ?? 0n;
       const singleton = singletonState(domain);
       if (singleton !== null) {
-        const tileType = ORIENTED_TILES[singleton]?.tileType;
+        const tileType = options.system.orientedTiles[singleton]?.tileType;
         if (tileType !== undefined) {
           assigned[tileType] = (assigned[tileType] ?? 0) + 1;
         }
         continue;
       }
-      for (const tileType of TILE_TYPES) {
-        if ((domain & (TYPE_MASKS[tileType] ?? 0n)) !== 0n) {
+      for (const tileType of options.system.tileTypes) {
+        if ((domain & (typeMasks[tileType] ?? 0n)) !== 0n) {
           possible[tileType]?.push(index);
         }
       }
     }
 
     const changed = new Set<number>();
-    for (const tileType of TILE_TYPES) {
+    for (const tileType of options.system.tileTypes) {
       const bound = options.tileCountBounds[tileType];
       const assignedCount = assigned[tileType] ?? 0;
       const possibleCells = possible[tileType] ?? [];
@@ -192,7 +203,7 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
       if (assignedCount === bound.max) {
         for (const index of possibleCells) {
           const previous = domains[index] ?? 0n;
-          const revised = previous & ~(TYPE_MASKS[tileType] ?? 0n);
+          const revised = previous & ~(typeMasks[tileType] ?? 0n);
           if (revised === 0n) {
             return null;
           }
@@ -204,7 +215,7 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
       } else if (assignedCount + possibleCells.length === bound.min) {
         for (const index of possibleCells) {
           const previous = domains[index] ?? 0n;
-          const revised = previous & (TYPE_MASKS[tileType] ?? 0n);
+          const revised = previous & (typeMasks[tileType] ?? 0n);
           if (revised === 0n) {
             return null;
           }
@@ -239,7 +250,7 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
     let bestSize = Number.POSITIVE_INFINITY;
     const ties: number[] = [];
     for (let index = 0; index < domains.length; index += 1) {
-      const size = popcount48(domains[index] ?? 0n);
+      const size = popcount(domains[index] ?? 0n, options.allStatesMask);
       if (size <= 1) {
         continue;
       }
@@ -255,9 +266,9 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
   }
 
   function orderedStates(domain: bigint): number[] {
-    return statesInMask(domain)
+    return statesInMask(domain, options.allStatesMask)
       .map((state) => {
-        const tileType = ORIENTED_TILES[state]?.tileType ?? 0;
+        const tileType = options.system.orientedTiles[state]?.tileType ?? 0;
         const weight = options.tileWeights[tileType] ?? 1;
         const draw = Math.max(random.next(), Number.EPSILON);
         return { state, key: -Math.log(draw) / weight };

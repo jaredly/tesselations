@@ -1,18 +1,18 @@
 # Tessera
 
-TypeScript tools for validating, generating, and enumerating Tessera hex-tile
-boards.
+TypeScript tools for validating, generating, and enumerating Tessera hex- and
+square-tile boards.
 
 ## Rules
 
-The board is an axial `width * height` parallelogram with unconstrained exterior
-edges. Each of the eight three-bit tile types may be rotated in 60-degree steps.
-Adjacent edges match when their colors agree and their arrows point in the same
-physical direction.
+Hex boards are axial `width * height` parallelograms with unconstrained exterior
+edges. Each of their eight three-bit tile types may be rotated in 60-degree
+steps. Square boards are orthogonal `width * height` grids with four two-bit
+tile types and 90-degree rotations. Adjacent edges match when their colors
+agree and their arrows point in the same physical direction.
 
-Reflections are not represented as additional states because reflecting the
-complete eight-tile catalog produces states already present in the catalog,
-modulo tile type and rotation.
+Reflections are not represented as additional states because they are redundant
+with the complete catalogs modulo tile type and rotation.
 
 Board dimensions are currently capped at `20 x 20`.
 
@@ -29,6 +29,12 @@ Build and generate a board:
 
 ```sh
 npm run tessera -- generate --width 12 --height 8 --seed example
+```
+
+Generate a square board:
+
+```sh
+npm run tessera -- generate --shape square --width 12 --height 8 --seed example
 ```
 
 Generate several candidates and return the highest-scoring one:
@@ -67,7 +73,12 @@ npm run tessera -- enumerate --width 2 --height 2 --max-solutions 100 --seed exa
 ```
 
 Generation accepts `--config options.json`. Explicit CLI dimensions, seed,
-timeout, and partial-board flags override the corresponding config values.
+timeout, partial-board, and shape flags override the corresponding config
+values. Shape is `hex` or `square` and defaults to `hex`.
+
+Board documents include a `shape` field. For backward compatibility, input
+documents without `shape` are interpreted as hex boards; newly emitted
+documents always include the resolved shape.
 
 ## Library
 
@@ -79,11 +90,12 @@ import {
 } from "tessera";
 
 const result = generateBoard({
+  shape: "square",
   width: 12,
   height: 8,
   seed: "example",
   partialBoard,
-  tileWeights: { 0: 2, 7: 2 },
+  tileWeights: { 0: 2, 3: 2 },
   tileCountBounds: {
     0: { min: 4, max: 20 },
   },
@@ -119,6 +131,10 @@ rendering. Shared occupied edges are drawn once using the lower cell index as
 the deterministic owner. The SVG uses a `viewBox` rather than fixed pixel
 dimensions.
 
+Omitting `shape` in library generation options or a board object retains the
+legacy hex behavior. Square placements use tile types `0..3` and rotations
+`0..3`; hex placements use tile types `0..7` and rotations `0..5`.
+
 Custom renderer path data accepts one continuous open SVG subpath made from
 absolute or relative `M`, `L`, `Q`, and `C` commands. Its distinct endpoints
 are normalized onto each tile edge, matching the draw studio's `(0,0)` to
@@ -134,9 +150,10 @@ the selected board with `generateBoard`.
 
 ## Solver behavior
 
-The dependency-free CSP engine uses 48-bit domains, precomputed compatibility,
-arc consistency, minimum-remaining-values search, and deterministic random
-restarts. Every emitted solution is checked by the independent validator.
+The dependency-free CSP engine uses bigint domains (48 hex states or 16 square
+states), precomputed compatibility, arc consistency, minimum-remaining-values
+search, and deterministic random restarts. Every emitted solution is checked by
+the independent validator.
 
 The synchronous API can detect an already-aborted `AbortSignal` and checks the
 signal throughout search. To deliver a new abort while a solve is running, call

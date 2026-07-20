@@ -4,6 +4,7 @@ import test from "node:test";
 
 import type { Board } from "../src/model/board.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
+import { SQUARE_SYSTEM } from "../src/model/tile.js";
 import { colors } from "../src/svg/colors.js";
 import { nativePathLength } from "../src/svg/path.js";
 import { renderBoardSvg } from "../src/svg/render-board.js";
@@ -200,4 +201,72 @@ test("custom rendering is deterministic and rejects malformed path data", () => 
   const options = { pathData: "M 0 0 C .3 -.2 .7 .2 1 0" } as const;
   assert.equal(renderBoardSvg(board, options), renderBoardSvg(board, options));
   assert.throws(() => renderBoardSvg(board, { pathData: "M 0 0 Z" }), /not supported/);
+});
+
+test("one square tile emits a four-sided fill and four outlines", () => {
+  const svg = renderBoardSvg({
+    shape: "square",
+    width: 1,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }],
+  });
+  assert.equal(useCount(svg), 4);
+  assert.equal(fillCount(svg), 1);
+  assert.match(svg, /data-tile-type="0" data-rotation="0"/);
+  for (const direction of SQUARE_SYSTEM.directions) {
+    assert.match(svg, new RegExp(`data-edge="${direction}"`));
+  }
+});
+
+test("all square states render catalog metadata and first-four fill colors", () => {
+  for (const tileType of SQUARE_SYSTEM.tileTypes) {
+    for (const rotation of SQUARE_SYSTEM.rotations) {
+      const tile = SQUARE_SYSTEM.orientedTile(tileType, rotation);
+      const svg = renderBoardSvg({
+        shape: "square",
+        width: 1,
+        height: 1,
+        cells: [{ tileType, rotation }],
+      });
+      tile.edges.forEach((edge, direction) => {
+        assert.match(
+          svg,
+          new RegExp(`data-edge="${direction}" data-color="${edge.color}" data-sign="${edge.sign}"`),
+        );
+      });
+      assert.match(svg, new RegExp(`fill="#${colors[tileType]}"`));
+    }
+  }
+});
+
+test("adjacent square cells share one outline with lower-index ownership", () => {
+  const svg = renderBoardSvg({
+    shape: "square",
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 0, rotation: 0 }],
+  });
+  assert.equal(fillCount(svg), 2);
+  assert.equal(useCount(svg), 7);
+  assert.match(svg, /data-cell-index="0" data-edge="1"/);
+  assert.doesNotMatch(svg, /data-cell-index="1" data-edge="3"/);
+});
+
+test("square custom paths drive fills and expand square bounds", () => {
+  const board: Board = {
+    shape: "square",
+    width: 1,
+    height: 1,
+    cells: [{ tileType: 3, rotation: 2 }],
+  };
+  const baseline = renderBoardSvg(board, { pathData: "M 0 0 L 1 0" });
+  const tall = renderBoardSvg(board, { pathData: "M 0 0 C .25 -3 .75 -3 1 0" });
+  assert.notEqual(
+    baseline.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1],
+    tall.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1],
+  );
+  const baselineViewBox = baseline.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  const tallViewBox = tall.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  assert.ok((tallViewBox?.[2] ?? 0) > (baselineViewBox?.[2] ?? Infinity));
+  assert.ok((tallViewBox?.[3] ?? 0) > (baselineViewBox?.[3] ?? Infinity));
 });

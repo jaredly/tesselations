@@ -1,11 +1,14 @@
-import { isRotation, isTileType, type Rotation, type TileType } from "./tile.js";
+import { isRotation, isTileType } from "./tile.js";
+import { resolveShape, type TileShape } from "./shape.js";
+import { tileSystem } from "./tile.js";
 
 export interface Placement {
-  readonly tileType: TileType;
-  readonly rotation: Rotation;
+  readonly tileType: number;
+  readonly rotation: number;
 }
 
 export interface Board {
+  readonly shape?: TileShape;
   readonly width: number;
   readonly height: number;
   readonly cells: readonly (Placement | null)[];
@@ -13,6 +16,7 @@ export interface Board {
 
 export interface BoardDocument {
   readonly schemaVersion: 1;
+  readonly shape: TileShape;
   readonly width: number;
   readonly height: number;
   readonly cells: readonly (Placement | null)[];
@@ -26,9 +30,18 @@ export function isPlacement(value: unknown): value is Placement {
   return isTileType(candidate["tileType"]) && isRotation(candidate["rotation"]);
 }
 
+export function boardShape(board: Pick<Board, "shape">): TileShape {
+  return resolveShape(board.shape);
+}
+
+export function isPlacementForShape(value: unknown, shape?: TileShape): value is Placement {
+  return tileSystem(shape).isPlacement(value);
+}
+
 export function boardDocument(board: Board): BoardDocument {
   return {
     schemaVersion: 1,
+    shape: boardShape(board),
     width: board.width,
     height: board.height,
     cells: board.cells,
@@ -50,6 +63,7 @@ export function parseBoard(value: unknown): Board {
     throw new TypeError("Board cells must be an array");
   }
   return {
+    shape: resolveShape(candidate["shape"]),
     width: candidate["width"] as number,
     height: candidate["height"] as number,
     cells: candidate["cells"] as readonly (Placement | null)[],

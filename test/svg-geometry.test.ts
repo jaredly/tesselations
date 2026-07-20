@@ -3,10 +3,15 @@ import test from "node:test";
 
 import { DIRECTIONS, type Direction } from "../src/model/hex-grid.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
+import { SQUARE_SYSTEM } from "../src/model/tile.js";
+import type { SquareDirection } from "../src/model/square-grid.js";
 import {
   cellCenter,
   edgeEndpoints,
   edgePathTransform,
+  squareCellCenter,
+  squareEdgeEndpoints,
+  squareVertices,
   transformBounds,
   transformOpenPath,
   transformPoint,
@@ -204,6 +209,54 @@ test("all oriented tile contours traverse six continuous transformed sides", () 
       for (const direction of DIRECTIONS) {
         const side = sides[direction];
         const next = sides[(direction + 1) % 6];
+        assert.notEqual(side, undefined);
+        assert.notEqual(next, undefined);
+        if (side !== undefined && next !== undefined) {
+          pointClose(pathEnd(side), next.start);
+        }
+      }
+    }
+  }
+});
+
+test("square edges bisect the four orthogonal neighbor center vectors", () => {
+  const deltas: readonly (readonly [number, number])[] = [
+    [0, -1], [1, 0], [0, 1], [-1, 0],
+  ];
+  assert.equal(squareVertices().length, 4);
+  const origin = squareCellCenter(0, 0);
+  for (let direction = 0; direction < 4; direction += 1) {
+    const delta = deltas[direction];
+    assert.notEqual(delta, undefined);
+    const neighbor = squareCellCenter(delta?.[0] ?? 0, delta?.[1] ?? 0);
+    const [start, end] = squareEdgeEndpoints(origin, direction as SquareDirection);
+    pointClose(
+      { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+      { x: neighbor.x / 2, y: neighbor.y / 2 },
+    );
+  }
+});
+
+test("all square tile contours traverse four continuous transformed sides", () => {
+  const center = squareCellCenter(0, 0);
+  const reversedFundamental = reverseOpenPath(fundamentalOpenPath);
+  for (const tileType of SQUARE_SYSTEM.tileTypes) {
+    for (const rotation of SQUARE_SYSTEM.rotations) {
+      const tile = SQUARE_SYSTEM.orientedTile(tileType, rotation);
+      const sides = SQUARE_SYSTEM.directions.map((direction) => {
+        const label = tile.edges[direction];
+        assert.notEqual(label, undefined);
+        const [start, end] = squareEdgeEndpoints(center, direction as SquareDirection);
+        const matrix = edgePathTransform(start, end, label?.color ?? "red", label?.sign ?? 1);
+        const source = label?.sign === -1 ? reversedFundamental : fundamentalOpenPath;
+        const transformed = transformOpenPath(source, matrix);
+        pointClose(transformed.start, start);
+        pointClose(pathEnd(transformed), end);
+        return transformed;
+      });
+      for (const direction of SQUARE_SYSTEM.directions) {
+        const side = sides[direction];
+        const next = sides[(direction + 1) % 4];
         assert.notEqual(side, undefined);
         assert.notEqual(next, undefined);
         if (side !== undefined && next !== undefined) {

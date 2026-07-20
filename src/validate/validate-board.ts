@@ -1,13 +1,12 @@
-import { isPlacement, type Board } from "../model/board.js";
-import { FORWARD_DIRECTIONS, neighborIndex, opposite, type Direction } from "../model/hex-grid.js";
+import { boardShape, isPlacementForShape, type Board } from "../model/board.js";
 import { edgesMatch } from "../model/edge.js";
-import { orientedTile } from "../model/tile.js";
+import { tileSystem } from "../model/tile.js";
 
 export interface ValidationIssue {
   readonly kind: "invalid-dimensions" | "invalid-placement" | "edge-mismatch";
   readonly index: number;
   readonly neighborIndex?: number;
-  readonly direction?: Direction;
+  readonly direction?: number;
   readonly message: string;
 }
 
@@ -23,6 +22,7 @@ export interface ValidationOptions {
 
 export function validateBoard(board: Board, options: ValidationOptions = {}): ValidationResult {
   const issues: ValidationIssue[] = [];
+  const system = tileSystem(boardShape(board));
   const dimensionsValid = Number.isInteger(board.width)
     && Number.isInteger(board.height)
     && board.width > 0
@@ -53,12 +53,12 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
       }
       continue;
     }
-    if (!isPlacement(placement)) {
+    if (!isPlacementForShape(placement, system.shape)) {
       complete = false;
       issues.push({
         kind: "invalid-placement",
         index,
-        message: "Placement must contain tileType 0..7 and rotation 0..5",
+        message: `Placement must contain tileType 0..${system.tileTypes.length - 1} and rotation 0..${system.rotations.length - 1}`,
       });
       continue;
     }
@@ -73,9 +73,9 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
     if (placement === null || placement === undefined) {
       continue;
     }
-    const tile = orientedTile(placement.tileType, placement.rotation);
-    for (const direction of FORWARD_DIRECTIONS) {
-      const adjacentIndex = neighborIndex(board.width, board.height, index, direction);
+    const tile = system.orientedTile(placement.tileType, placement.rotation);
+    for (const direction of system.forwardDirections) {
+      const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
       if (adjacentIndex === null || validPlacements[adjacentIndex] !== true) {
         continue;
       }
@@ -83,8 +83,10 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
       if (adjacent === null || adjacent === undefined) {
         continue;
       }
-      const adjacentTile = orientedTile(adjacent.tileType, adjacent.rotation);
-      if (!edgesMatch(tile.edges[direction], adjacentTile.edges[opposite(direction)])) {
+      const adjacentTile = system.orientedTile(adjacent.tileType, adjacent.rotation);
+      const edge = tile.edges[direction];
+      const adjacentEdge = adjacentTile.edges[system.opposite(direction)];
+      if (edge !== undefined && adjacentEdge !== undefined && !edgesMatch(edge, adjacentEdge)) {
         issues.push({
           kind: "edge-mismatch",
           index,
