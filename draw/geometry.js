@@ -1,10 +1,12 @@
-export const EDITOR_VIEW_BOX = Object.freeze({ width: 320, height: 220 });
-export const POINT_A = Object.freeze({ x: 40, y: 110 });
-export const POINT_B = Object.freeze({ x: 280, y: 110 });
+export const EDITOR_VIEW_BOX = Object.freeze({ width: 320, height: 420 });
+export const POINT_A = Object.freeze({ x: 40, y: 210 });
+export const POINT_B = Object.freeze({ x: 280, y: 210 });
 export const SAMPLE_DISTANCE = 2;
 export const SNAP_RADIUS = 8;
 
 const SQRT_3 = Math.sqrt(3);
+const CURVE_DRAG_MIN_WEIGHT = 1e-5;
+const INSERT_ENDPOINT_EPSILON = 1e-4;
 export const HEX_VERTICES = Object.freeze([
   Object.freeze({ x: 1, y: 0 }),
   Object.freeze({ x: 0.5, y: SQRT_3 / 2 }),
@@ -14,24 +16,24 @@ export const HEX_VERTICES = Object.freeze([
   Object.freeze({ x: 0.5, y: -SQRT_3 / 2 }),
 ]);
 
-function isFinitePoint(point) {
+export function isFinitePoint(point) {
   return point !== null
     && typeof point === "object"
     && Number.isFinite(point.x)
     && Number.isFinite(point.y);
 }
 
-function clonePoint(point) {
+export function clonePoint(point) {
   return { x: point.x, y: point.y };
 }
 
-function distanceSquared(left, right) {
+export function distanceSquared(left, right) {
   const dx = right.x - left.x;
   const dy = right.y - left.y;
   return dx * dx + dy * dy;
 }
 
-function pointsEqual(left, right) {
+export function pointsEqual(left, right) {
   return left.x === right.x && left.y === right.y;
 }
 
@@ -189,6 +191,15 @@ export function serializePath(path) {
       && isFinitePoint(command.end)
     ) {
       serialized.push(`Q ${formatPoint(command.control)} ${formatPoint(command.end)}`);
+    } else if (
+      command?.kind === "cubic"
+      && isFinitePoint(command.control1)
+      && isFinitePoint(command.control2)
+      && isFinitePoint(command.end)
+    ) {
+      serialized.push(
+        `C ${formatPoint(command.control1)} ${formatPoint(command.control2)} ${formatPoint(command.end)}`,
+      );
     } else {
       throw new TypeError("path contains an invalid command");
     }
@@ -225,13 +236,27 @@ export function transformPath(path, transformPoint) {
   }
   return {
     start: transformPoint(path.start),
-    commands: path.commands.map((command) => command.kind === "line"
-      ? { kind: "line", end: transformPoint(command.end) }
-      : {
+    commands: path.commands.map((command) => {
+      if (command.kind === "line") {
+        return { kind: "line", end: transformPoint(command.end) };
+      }
+      if (command.kind === "quadratic") {
+        return {
           kind: "quadratic",
           control: transformPoint(command.control),
           end: transformPoint(command.end),
-        }),
+        };
+      }
+      if (command.kind === "cubic") {
+        return {
+          kind: "cubic",
+          control1: transformPoint(command.control1),
+          control2: transformPoint(command.control2),
+          end: transformPoint(command.end),
+        };
+      }
+      throw new TypeError("path contains an invalid command");
+    }),
   };
 }
 
@@ -324,10 +349,275 @@ export function pathControlPoints(path) {
   for (const command of path.commands) {
     if (command.kind === "quadratic") {
       points.push(clonePoint(command.control));
+    } else if (command.kind === "cubic") {
+      points.push(clonePoint(command.control1), clonePoint(command.control2));
     }
     points.push(clonePoint(command.end));
   }
   return points;
+}
+
+function cloneNode(node) {
+  return {
+    anchor: clonePoint(node.anchor),
+    incoming: clonePoint(node.incoming),
+    outgoing: clonePoint(node.outgoing),
+  };
+}
+
+export function createBaselineNodes(pointA = POINT_A, pointB = POINT_B) {
+  if (!isFinitePoint(pointA) || !isFinitePoint(pointB) || pointsEqual(pointA, pointB)) {
+    throw new TypeError("baseline endpoints must be distinct finite points");
+  }
+  return [
+    { anchor: clonePoint(pointA), incoming: clonePoint(pointA), outgoing: clonePoint(pointA) },
+    { anchor: clonePoint(pointB), incoming: clonePoint(pointB), outgoing: clonePoint(pointB) },
+  ];
+}
+
+export function cloneNodes(nodes) {
+  validateNodes(nodes);
+  return nodes.map(cloneNode);
+}
+
+export function validateNodes(nodes, pointA = POINT_A, pointB = POINT_B) {
+  if (!Array.isArray(nodes) || nodes.length < 2) {
+    throw new TypeError("path nodes must contain at least A and B");
+  }
+  for (const node of nodes) {
+    if (!node || !isFinitePoint(node.anchor) || !isFinitePoint(node.incoming)
+      || !isFinitePoint(node.outgoing)) {
+      throw new TypeError("path nodes must contain finite anchors and handles");
+    }
+  }
+  if (!pointsEqual(nodes[0].anchor, pointA)
+    || !pointsEqual(nodes[nodes.length - 1].anchor, pointB)) {
+    throw new RangeError("path nodes must begin at A and end at B");
+  }
+  return nodes;
+}
+
+export function isHandleCollapsed(node, handle) {
+  if (!node || (handle !== "incoming" && handle !== "outgoing")) {
+    throw new TypeError("node and handle are required");
+  }
+  return pointsEqual(node.anchor, node[handle]);
+}
+
+export function nodesToPath(nodes) {
+  validateNodes(nodes);
+  return {
+    start: clonePoint(nodes[0].anchor),
+    commands: nodes.slice(1).map((node, index) => ({
+      kind: "cubic",
+      control1: clonePoint(nodes[index].outgoing),
+      control2: clonePoint(node.incoming),
+      end: clonePoint(node.anchor),
+    })),
+  };
+}
+
+export function lerpPoint(left, right, t) {
+  if (!isFinitePoint(left) || !isFinitePoint(right) || !Number.isFinite(t)) {
+    throw new TypeError("lerp requires finite points and parameter");
+  }
+  return {
+    x: left.x + (right.x - left.x) * t,
+    y: left.y + (right.y - left.y) * t,
+  };
+}
+
+export function cubicPoint(segment, t) {
+  if (!segment || ![segment.start, segment.control1, segment.control2, segment.end]
+    .every(isFinitePoint) || !Number.isFinite(t)) {
+    throw new TypeError("cubic segment and finite parameter are required");
+  }
+  const clamped = Math.max(0, Math.min(1, t));
+  const oneMinus = 1 - clamped;
+  const b0 = oneMinus ** 3;
+  const b1 = 3 * oneMinus ** 2 * clamped;
+  const b2 = 3 * oneMinus * clamped ** 2;
+  const b3 = clamped ** 3;
+  return {
+    x: b0 * segment.start.x + b1 * segment.control1.x
+      + b2 * segment.control2.x + b3 * segment.end.x,
+    y: b0 * segment.start.y + b1 * segment.control1.y
+      + b2 * segment.control2.y + b3 * segment.end.y,
+  };
+}
+
+function cubicDerivative(segment, t) {
+  const oneMinus = 1 - t;
+  return {
+    x: 3 * oneMinus ** 2 * (segment.control1.x - segment.start.x)
+      + 6 * oneMinus * t * (segment.control2.x - segment.control1.x)
+      + 3 * t ** 2 * (segment.end.x - segment.control2.x),
+    y: 3 * oneMinus ** 2 * (segment.control1.y - segment.start.y)
+      + 6 * oneMinus * t * (segment.control2.y - segment.control1.y)
+      + 3 * t ** 2 * (segment.end.y - segment.control2.y),
+  };
+}
+
+function cubicSecondDerivative(segment, t) {
+  return {
+    x: 6 * (1 - t) * (segment.control2.x - 2 * segment.control1.x + segment.start.x)
+      + 6 * t * (segment.end.x - 2 * segment.control2.x + segment.control1.x),
+    y: 6 * (1 - t) * (segment.control2.y - 2 * segment.control1.y + segment.start.y)
+      + 6 * t * (segment.end.y - 2 * segment.control2.y + segment.control1.y),
+  };
+}
+
+export function closestCubicParameter(segment, point, sampleCount = 32) {
+  if (!isFinitePoint(point) || !Number.isInteger(sampleCount) || sampleCount < 4) {
+    throw new TypeError("closest-point search requires a point and at least four samples");
+  }
+  cubicPoint(segment, 0);
+  let bestIndex = 0;
+  let bestDistance = Infinity;
+  for (let index = 0; index <= sampleCount; index += 1) {
+    const t = index / sampleCount;
+    const distance = distanceSquared(cubicPoint(segment, t), point);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
+    }
+  }
+
+  const minimum = Math.max(0, (bestIndex - 1) / sampleCount);
+  const maximum = Math.min(1, (bestIndex + 1) / sampleCount);
+  let t = bestIndex / sampleCount;
+  for (let iteration = 0; iteration < 8; iteration += 1) {
+    const curve = cubicPoint(segment, t);
+    const first = cubicDerivative(segment, t);
+    const second = cubicSecondDerivative(segment, t);
+    const offsetX = curve.x - point.x;
+    const offsetY = curve.y - point.y;
+    const numerator = offsetX * first.x + offsetY * first.y;
+    const denominator = first.x ** 2 + first.y ** 2
+      + offsetX * second.x + offsetY * second.y;
+    if (!Number.isFinite(denominator) || Math.abs(denominator) < 1e-12) {
+      break;
+    }
+    const next = Math.max(minimum, Math.min(maximum, t - numerator / denominator));
+    if (Math.abs(next - t) < 1e-8) {
+      t = next;
+      break;
+    }
+    t = next;
+  }
+
+  const candidates = [minimum, t, maximum, 0, 1];
+  return candidates.reduce((best, candidate) => (
+    distanceSquared(cubicPoint(segment, candidate), point)
+      < distanceSquared(cubicPoint(segment, best), point) ? candidate : best
+  ), t);
+}
+
+export function segmentFromNodes(nodes, segmentIndex) {
+  validateNodes(nodes);
+  if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex >= nodes.length - 1) {
+    throw new RangeError("segment index is out of range");
+  }
+  return {
+    start: clonePoint(nodes[segmentIndex].anchor),
+    control1: clonePoint(nodes[segmentIndex].outgoing),
+    control2: clonePoint(nodes[segmentIndex + 1].incoming),
+    end: clonePoint(nodes[segmentIndex + 1].anchor),
+  };
+}
+
+export function splitSegment(nodes, segmentIndex, t) {
+  const segment = segmentFromNodes(nodes, segmentIndex);
+  if (!Number.isFinite(t) || t <= INSERT_ENDPOINT_EPSILON || t >= 1 - INSERT_ENDPOINT_EPSILON) {
+    throw new RangeError("split parameter must be inside the segment");
+  }
+  const q0 = lerpPoint(segment.start, segment.control1, t);
+  const q1 = lerpPoint(segment.control1, segment.control2, t);
+  const q2 = lerpPoint(segment.control2, segment.end, t);
+  const r0 = lerpPoint(q0, q1, t);
+  const r1 = lerpPoint(q1, q2, t);
+  const anchor = lerpPoint(r0, r1, t);
+  const result = nodes.map(cloneNode);
+  result[segmentIndex].outgoing = q0;
+  result[segmentIndex + 1].incoming = q2;
+  result.splice(segmentIndex + 1, 0, { anchor, incoming: r0, outgoing: r1 });
+  return validateNodes(result);
+}
+
+function translatedPoint(point, delta) {
+  if (!isFinitePoint(delta)) {
+    throw new TypeError("edit delta must be finite");
+  }
+  return { x: point.x + delta.x, y: point.y + delta.y };
+}
+
+export function moveAnchor(nodes, nodeIndex, delta) {
+  validateNodes(nodes);
+  if (!Number.isInteger(nodeIndex) || nodeIndex <= 0 || nodeIndex >= nodes.length - 1) {
+    throw new RangeError("only interior anchors can move");
+  }
+  const result = nodes.map(cloneNode);
+  const node = result[nodeIndex];
+  node.anchor = translatedPoint(node.anchor, delta);
+  node.incoming = translatedPoint(node.incoming, delta);
+  node.outgoing = translatedPoint(node.outgoing, delta);
+  return validateNodes(result);
+}
+
+export function moveHandle(nodes, nodeIndex, handle, point) {
+  validateNodes(nodes);
+  if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= nodes.length
+    || (handle !== "incoming" && handle !== "outgoing") || !isFinitePoint(point)) {
+    throw new RangeError("handle target is invalid");
+  }
+  const result = nodes.map(cloneNode);
+  result[nodeIndex][handle] = clonePoint(point);
+  return validateNodes(result);
+}
+
+export function collapseHandle(nodes, nodeIndex, handle) {
+  validateNodes(nodes);
+  if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= nodes.length
+    || (handle !== "incoming" && handle !== "outgoing")) {
+    throw new RangeError("handle target is invalid");
+  }
+  const result = nodes.map(cloneNode);
+  result[nodeIndex][handle] = clonePoint(result[nodeIndex].anchor);
+  return validateNodes(result);
+}
+
+export function deleteNode(nodes, nodeIndex) {
+  validateNodes(nodes);
+  if (!Number.isInteger(nodeIndex) || nodeIndex <= 0 || nodeIndex >= nodes.length - 1) {
+    throw new RangeError("only interior anchors can be deleted");
+  }
+  const result = nodes.map(cloneNode);
+  result.splice(nodeIndex, 1);
+  return validateNodes(result);
+}
+
+export function reshapeSegment(nodes, segmentIndex, t, delta) {
+  segmentFromNodes(nodes, segmentIndex);
+  if (!Number.isFinite(t) || t <= 0 || t >= 1 || !isFinitePoint(delta)) {
+    throw new RangeError("curve reshape requires an interior parameter and finite delta");
+  }
+  const oneMinus = 1 - t;
+  const weight1 = 3 * oneMinus ** 2 * t;
+  const weight2 = 3 * oneMinus * t ** 2;
+  const denominator = weight1 ** 2 + weight2 ** 2;
+  if (denominator < CURVE_DRAG_MIN_WEIGHT) {
+    throw new RangeError("curve point is too close to an anchor to reshape safely");
+  }
+  const result = nodes.map(cloneNode);
+  result[segmentIndex].outgoing = translatedPoint(
+    result[segmentIndex].outgoing,
+    { x: delta.x * weight1 / denominator, y: delta.y * weight1 / denominator },
+  );
+  result[segmentIndex + 1].incoming = translatedPoint(
+    result[segmentIndex + 1].incoming,
+    { x: delta.x * weight2 / denominator, y: delta.y * weight2 / denominator },
+  );
+  return validateNodes(result);
 }
 
 export function previewViewBox(path, { padding = 0.14, strokeWidth = 0.045 } = {}) {

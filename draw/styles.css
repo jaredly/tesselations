@@ -46,6 +46,43 @@ button {
   border-bottom: 1px solid #d8dde0;
 }
 
+.toolbar-controls,
+.toolbar-actions,
+.mode-control {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-controls {
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.mode-control {
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid #b7bec4;
+  border-radius: 6px;
+  background: #e9edef;
+}
+
+.mode-button {
+  min-width: 58px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 10px;
+  background: transparent;
+  color: #4d555b;
+}
+
+.mode-button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #202428;
+  box-shadow: 0 1px 2px rgb(32 36 40 / 18%);
+  font-weight: 650;
+}
+
 h1,
 h2,
 p {
@@ -91,6 +128,24 @@ h2 {
   color: #202428;
 }
 
+.compact-icon-button {
+  width: 34px;
+  min-height: 34px;
+  font-size: 1.15rem;
+}
+
+button:disabled {
+  cursor: default;
+  filter: none;
+  opacity: 0.45;
+}
+
+.delete-mode-button[aria-pressed="true"] {
+  border-color: #a22b26;
+  background: #a22b26;
+  color: #ffffff;
+}
+
 .button {
   padding: 0 14px;
 }
@@ -114,7 +169,8 @@ button:hover {
 
 button:focus-visible,
 textarea:focus-visible,
-.path-editor:focus-visible {
+.path-editor:focus-visible,
+.mode-button:focus-visible {
   outline: 3px solid #e0a62b;
   outline-offset: 2px;
 }
@@ -139,7 +195,7 @@ textarea:focus-visible,
 .path-editor {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 16 / 21;
   max-height: 520px;
   overflow: hidden;
   border: 1px solid #c7cdd1;
@@ -147,7 +203,15 @@ textarea:focus-visible,
   background: #ffffff;
   touch-action: none;
   user-select: none;
+  cursor: default;
+}
+
+.path-editor.mode-draw {
   cursor: crosshair;
+}
+
+.path-editor.mode-delete {
+  cursor: not-allowed;
 }
 
 .editor-hit-area {
@@ -160,18 +224,77 @@ textarea:focus-visible,
   stroke-width: 1.5;
 }
 
+.editor-bounds {
+  fill: none;
+  stroke: #d1d6da;
+  stroke-dasharray: 4 5;
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+
 .editor-path {
   fill: none;
   stroke: #202428;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
+  pointer-events: none;
+}
+
+.segment-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+.segment-hit:active {
+  cursor: grabbing;
+}
+
+.handle-line {
+  stroke: #8b949a;
+  stroke-dasharray: 2 2;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.control-point {
+  fill: #ffffff;
+  stroke: #24684f;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.control-hit,
+.anchor-hit {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+  cursor: move;
+}
+
+.anchor-point {
+  fill: #24684f;
+  stroke: #ffffff;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.mode-delete .control-hit,
+.mode-delete .anchor-hit {
+  cursor: not-allowed;
 }
 
 .endpoint circle {
   fill: #ffffff;
   stroke: #202428;
   stroke-width: 2;
+}
+
+.endpoint {
+  pointer-events: none;
 }
 
 .endpoint text {
@@ -294,6 +417,12 @@ textarea:focus-visible,
   }
 }
 
+@media (pointer: coarse) {
+  .segment-hit {
+    stroke-width: 20;
+  }
+}
+
 @media (max-width: 520px) {
   .app-shell {
     padding: 14px;
@@ -302,6 +431,12 @@ textarea:focus-visible,
   .toolbar {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .toolbar-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 
   .toolbar-subtitle {
@@ -317,8 +452,12 @@ textarea:focus-visible,
     padding: 0 11px;
   }
 
-  .toolbar-actions .button {
+  .toolbar-actions .button:not(.delete-mode-button) {
     flex: 1;
+  }
+
+  .toolbar-actions .icon-button {
+    flex: 0 0 34px;
   }
 
   .tile-grid {

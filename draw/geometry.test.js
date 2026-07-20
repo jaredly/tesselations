@@ -5,15 +5,27 @@ import {
   POINT_A,
   POINT_B,
   buildCompletedPath,
+  closestCubicParameter,
+  collapseHandle,
+  createBaselineNodes,
+  cubicPoint,
+  deleteNode,
   edgeMatrix,
   filterPoints,
+  isHandleCollapsed,
   mapPointBetweenBaselines,
   matrixAttribute,
+  moveAnchor,
+  moveHandle,
+  nodesToPath,
   normalizeEditorPath,
   orientPointsTowardA,
   pathControlPoints,
   previewViewBox,
+  reshapeSegment,
+  segmentFromNodes,
   serializePath,
+  splitSegment,
   tileEdges,
   transformMatrixPoint,
 } from "./geometry.js";
@@ -50,6 +62,114 @@ describe("tile labels", () => {
   });
 });
 
+describe("editable cubic paths", () => {
+  function curvedNodes() {
+    return [
+      { anchor: { ...POINT_A }, incoming: { ...POINT_A }, outgoing: { x: 90, y: 30 } },
+      {
+        anchor: { x: 160, y: 80 },
+        incoming: { x: 125, y: 45 },
+        outgoing: { x: 195, y: 115 },
+      },
+      { anchor: { ...POINT_B }, incoming: { x: 245, y: 165 }, outgoing: { ...POINT_B } },
+    ];
+  }
+
+  test("baseline nodes serialize as a cubic with collapsed controls", () => {
+    const nodes = createBaselineNodes();
+    expect(nodes).toHaveLength(2);
+    expect(isHandleCollapsed(nodes[0], "outgoing")).toBe(true);
+    expect(isHandleCollapsed(nodes[1], "incoming")).toBe(true);
+    expect(serializePath(nodesToPath(nodes))).toBe("M 40 210 C 40 210 280 210 280 210");
+  });
+
+  test("cubic serialization, normalization, and control bounds are supported", () => {
+    const path = nodesToPath(curvedNodes());
+    expect(path.commands.every((command) => command.kind === "cubic")).toBe(true);
+    const normalized = normalizeEditorPath(path);
+    expectPoint(normalized.start, { x: 0, y: 0 });
+    expectPoint(normalized.commands.at(-1).end, { x: 1, y: 0 });
+    expect(pathControlPoints(path)).toHaveLength(7);
+    expect(serializePath(path)).toContain(" C ");
+    expect(previewViewBox(normalized).split(" ").every((value) => Number.isFinite(Number(value))))
+      .toBe(true);
+  });
+
+  test("evaluates cubics and finds the closest parameter", () => {
+    const segment = segmentFromNodes(curvedNodes(), 0);
+    expectPoint(cubicPoint(segment, 0), segment.start);
+    expectPoint(cubicPoint(segment, 1), segment.end);
+    const expectedT = 0.37;
+    const target = cubicPoint(segment, expectedT);
+    expect(closestCubicParameter(segment, target)).toBeCloseTo(expectedT, 5);
+
+    const degenerate = {
+      start: { x: 2, y: 3 },
+      control1: { x: 2, y: 3 },
+      control2: { x: 2, y: 3 },
+      end: { x: 2, y: 3 },
+    };
+    expect(Number.isFinite(closestCubicParameter(degenerate, { x: 4, y: 5 }))).toBe(true);
+  });
+
+  test("subdivision preserves both halves of the original curve", () => {
+    const nodes = curvedNodes();
+    const original = segmentFromNodes(nodes, 0);
+    const splitAt = 0.4;
+    const split = splitSegment(nodes, 0, splitAt);
+    expect(split).toHaveLength(nodes.length + 1);
+    const left = segmentFromNodes(split, 0);
+    const right = segmentFromNodes(split, 1);
+    for (const localT of [0, 0.2, 0.5, 0.8, 1]) {
+      expectPoint(cubicPoint(left, localT), cubicPoint(original, localT * splitAt));
+      expectPoint(
+        cubicPoint(right, localT),
+        cubicPoint(original, splitAt + localT * (1 - splitAt)),
+      );
+    }
+  });
+
+  test("anchor and handle edits remain independent and immutable", () => {
+    const nodes = curvedNodes();
+    const movedAnchor = moveAnchor(nodes, 1, { x: 5, y: -7 });
+    expectPoint(movedAnchor[1].anchor, { x: 165, y: 73 });
+    expectPoint(movedAnchor[1].incoming, { x: 130, y: 38 });
+    expectPoint(movedAnchor[1].outgoing, { x: 200, y: 108 });
+    expect(nodes[1].anchor).toEqual({ x: 160, y: 80 });
+
+    const movedHandle = moveHandle(nodes, 1, "incoming", { x: 150, y: 20 });
+    expect(movedHandle[1].incoming).toEqual({ x: 150, y: 20 });
+    expect(movedHandle[1].outgoing).toEqual(nodes[1].outgoing);
+  });
+
+  test("handle collapse and node deletion enforce endpoint rules", () => {
+    const nodes = curvedNodes();
+    const collapsed = collapseHandle(nodes, 1, "incoming");
+    expect(collapsed[1].incoming).toEqual(collapsed[1].anchor);
+    expect(isHandleCollapsed(collapsed[1], "incoming")).toBe(true);
+
+    const deleted = deleteNode(nodes, 1);
+    expect(deleted).toHaveLength(2);
+    expect(deleted[0].outgoing).toEqual(nodes[0].outgoing);
+    expect(deleted[1].incoming).toEqual(nodes[2].incoming);
+    expect(() => deleteNode(nodes, 0)).toThrow(/interior/);
+    expect(() => moveAnchor(nodes, nodes.length - 1, { x: 1, y: 1 })).toThrow(/interior/);
+  });
+
+  test("curve reshaping follows the pointer exactly at fixed t", () => {
+    const nodes = curvedNodes();
+    const t = 0.42;
+    const delta = { x: 12, y: -9 };
+    const before = cubicPoint(segmentFromNodes(nodes, 0), t);
+    const reshaped = reshapeSegment(nodes, 0, t, delta);
+    const after = cubicPoint(segmentFromNodes(reshaped, 0), t);
+    expectPoint(after, { x: before.x + delta.x, y: before.y + delta.y });
+    expect(reshaped[0].anchor).toEqual(nodes[0].anchor);
+    expect(reshaped[1].anchor).toEqual(nodes[1].anchor);
+    expect(() => reshapeSegment(nodes, 0, 1e-8, delta)).toThrow(/close to an anchor/);
+  });
+});
+
 describe("sample filtering and orientation", () => {
   test("filters jitter, rejects non-finite samples, and retains the final point", () => {
     const points = filterPoints([
@@ -67,13 +187,13 @@ describe("sample filtering and orientation", () => {
   });
 
   test("orients whichever endpoint is nearest A first", () => {
-    const forward = [{ x: 42, y: 110 }, { x: 200, y: 120 }];
+    const forward = [{ x: 42, y: 210 }, { x: 200, y: 220 }];
     expect(orientPointsTowardA(forward)).toEqual(forward);
     expect(orientPointsTowardA([...forward].reverse())).toEqual(forward);
   });
 
   test("preserves order on an equal-distance tie", () => {
-    const tied = [{ x: 30, y: 110 }, { x: 50, y: 110 }];
+    const tied = [{ x: 30, y: 210 }, { x: 50, y: 210 }];
     expect(orientPointsTowardA(tied)).toEqual(tied);
   });
 
@@ -84,7 +204,7 @@ describe("sample filtering and orientation", () => {
 
 describe("path construction", () => {
   test("no samples gives the straight A-to-B baseline", () => {
-    expect(serializePath(buildCompletedPath([]))).toBe("M 40 110 L 280 110");
+    expect(serializePath(buildCompletedPath([]))).toBe("M 40 210 L 280 210");
   });
 
   test("one sample is connected with straight segments", () => {
@@ -107,9 +227,9 @@ describe("path construction", () => {
 
   test("near endpoints snap exactly without tiny connectors", () => {
     const path = buildCompletedPath([
-      { x: 42, y: 111 },
+      { x: 42, y: 211 },
       { x: 160, y: 55 },
-      { x: 278, y: 108 },
+      { x: 278, y: 208 },
     ]);
     expect(path.start).toEqual(POINT_A);
     expect(path.commands[0].kind).toBe("quadratic");
