@@ -134,9 +134,9 @@ function printJson(value: unknown): void {
 function usage(): string {
   return [
     "Usage:",
-    "  tesselations validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
-    "  tesselations generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
-    "  tesselations enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+    "  tessellations validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
+    "  tessellations generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
+    "  tessellations enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
     "",
     "  --path, --blue-path, and --color-borders require --svg; borders are black unless --color-borders is set",
   ].join("\n");

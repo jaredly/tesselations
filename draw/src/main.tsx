@@ -5,7 +5,7 @@ import './standalone.css';
 
 const root = document.getElementById('root');
 if (root === null) {
-    throw new Error('Tesselations Studio root element is unavailable.');
+    throw new Error('Tessellations Studio root element is unavailable.');
 }
 
 createRoot(root).render(<App />);

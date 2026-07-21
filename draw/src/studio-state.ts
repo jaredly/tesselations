@@ -21,7 +21,7 @@ export const BASELINE_PATH_DATA = 'M 0 0 C 0 0 1 0 1 0';
 export type StudioMode = 'path' | 'draw';
 export type StudioColor = 'red' | 'blue';
 
-export interface TesselationsStudioPaths {
+export interface TessellationsStudioPaths {
     readonly red: string;
     readonly blue?: string;
 }
@@ -74,7 +74,7 @@ export type StudioAction =
     | {readonly type: 'clear'}
     | {readonly type: 'undo'}
     | {readonly type: 'redo'}
-    | {readonly type: 'external-value'; readonly value: TesselationsStudioPaths};
+    | {readonly type: 'external-value'; readonly value: TessellationsStudioPaths};
 
 function emptyHistory(): History {
     return {past: [], future: []};
@@ -102,7 +102,7 @@ function parsedPath(pathData: string): {nodes: PathNode[]; path: EditorPath} {
     return {nodes, path: nodesToPath(nodes)};
 }
 
-function pathsFromValue(value: TesselationsStudioPaths): {
+function pathsFromValue(value: TessellationsStudioPaths): {
     paths: StudioState['paths'];
     externalError: string | null;
 } {
@@ -134,7 +134,7 @@ function pathsFromValue(value: TesselationsStudioPaths): {
     };
 }
 
-export function createStudioState(value: TesselationsStudioPaths): StudioState {
+export function createStudioState(value: TessellationsStudioPaths): StudioState {
     const parsed = pathsFromValue(value);
     return {
         shape: 'hex',
@@ -172,7 +172,7 @@ export function currentEditorPath(
     return cloneEditorPath(value as EditorPath);
 }
 
-export function normalizedStudioPaths(state: StudioState): TesselationsStudioPaths {
+export function normalizedStudioPaths(state: StudioState): TessellationsStudioPaths {
     const red = serializePath(normalizeEditorPath(currentEditorPath(state, 'red')));
     const blueValue = state.paths.blue[state.mode];
     if (blueValue === null) {
@@ -184,7 +184,7 @@ export function normalizedStudioPaths(state: StudioState): TesselationsStudioPat
     };
 }
 
-export function studioPathsEqual(left: TesselationsStudioPaths, right: TesselationsStudioPaths): boolean {
+export function studioPathsEqual(left: TessellationsStudioPaths, right: TessellationsStudioPaths): boolean {
     return left.red === right.red && left.blue === right.blue;
 }
 

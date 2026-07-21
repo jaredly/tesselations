@@ -31,7 +31,7 @@ async function runCli(args: readonly string[]): Promise<CliResult> {
 }
 
 async function temporaryDirectory(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "tesselations-svg-test-"));
+  return mkdtemp(join(tmpdir(), "tessellations-svg-test-"));
 }
 
 function fillStart(svg: string, index: number): readonly [number, number] {
@@ -107,7 +107,7 @@ test("generate --svg --path uses studio path data without JSON stdout", async ()
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, /<path id="tesselations-edge-path"/);
+    assert.match(svg, /<path id="tessellations-edge-path"/);
     assert.ok(!svg.includes(`d="${fundamentalPath}"`));
     assert.match(svg, /data-tile-fill="true"/);
   } finally {
@@ -130,9 +130,9 @@ test("generate --svg --path --blue-path emits independent edge definitions", asy
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, /id="tesselations-edge-path-red"/);
-    assert.match(svg, /id="tesselations-edge-path-blue"/);
-    assert.match(svg, /href="#tesselations-edge-path-blue"[^>]+data-color="blue"/);
+    assert.match(svg, /id="tessellations-edge-path-red"/);
+    assert.match(svg, /id="tessellations-edge-path-blue"/);
+    assert.match(svg, /href="#tessellations-edge-path-blue"[^>]+data-color="blue"/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -156,8 +156,8 @@ test("validate accepts --blue-path without --path and retains validation status"
     assert.equal(result.code, 1);
     assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["valid"], false);
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, new RegExp(`<path id="tesselations-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
-    assert.match(svg, /id="tesselations-edge-path-blue"/);
+    assert.match(svg, new RegExp(`<path id="tessellations-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
+    assert.match(svg, /id="tessellations-edge-path-blue"/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -340,7 +340,7 @@ test("help documents SVG output for single-board commands", async () => {
 test("CLI entrypoint executes through a package-manager-style symlink", async () => {
   const directory = await temporaryDirectory();
   try {
-    const linkedCli = join(directory, "tesselations.js");
+    const linkedCli = join(directory, "tessellations.js");
     await symlink(cliPath, linkedCli);
     const result = await new Promise<CliResult>((resolve, reject) => {
       const child = spawn(process.execPath, [linkedCli, "help"], { stdio: ["ignore", "pipe", "pipe"] });

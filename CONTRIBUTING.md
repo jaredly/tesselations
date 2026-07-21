@@ -23,8 +23,8 @@ pnpm test
 Run the local CLI through the root wrapper script:
 
 ```sh
-pnpm tesselations help
-pnpm tesselations generate --width 5 --height 4 --seed example
+pnpm tessellations help
+pnpm tessellations generate --width 5 --height 4 --seed example
 ```
 
 ## Studio package
@@ -38,7 +38,7 @@ pnpm draw
 Run its typecheck, unit tests, and end-to-end tests:
 
 ```sh
-pnpm --filter tesselations-studio typecheck
+pnpm --filter tessellations-studio typecheck
 pnpm test:draw
 pnpm test:draw:e2e
 ```
@@ -53,14 +53,14 @@ tile changes:
 pnpm build
 
 node dist/src/cli/tessera.js generate --shape hex --width 5 --height 4 \
-  --seed readme-hex --svg docs/images/tesselations-hex.svg --color-borders
+  --seed readme-hex --svg docs/images/tessellations-hex.svg --color-borders
 
 node dist/src/cli/tessera.js generate --shape square --width 5 --height 4 \
-  --seed readme-square --svg docs/images/tesselations-square.svg --color-borders
+  --seed readme-square --svg docs/images/tessellations-square.svg --color-borders
 
 node dist/src/cli/tessera.js generate --shape rhombus --rhombus-angle 72.5 \
   --width 5 --height 4 --seed readme-rhombus \
-  --svg docs/images/tesselations-rhombus.svg --color-borders
+  --svg docs/images/tessellations-rhombus.svg --color-borders
 ```
 
 Only curated SVGs under `docs/images/` are tracked. Ad hoc CLI output remains
@@ -72,7 +72,7 @@ Build and inspect both package tarballs before publishing:
 
 ```sh
 pnpm pack --dry-run
-pnpm --filter tesselations-studio pack --dry-run
+pnpm --filter tessellations-studio pack --dry-run
 ```
 
 The root tarball should contain the CLI/library output and README images. The

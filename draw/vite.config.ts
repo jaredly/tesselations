@@ -9,7 +9,7 @@ export default defineConfig({
             fileName: () => 'index.js',
         },
         rollupOptions: {
-            external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'tesselations'],
+            external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'tessellations'],
         },
     },
 });

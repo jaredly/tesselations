@@ -1,16 +1,16 @@
 {
-  "name": "tesselations",
+  "name": "tessellations",
   "version": "0.1.0",
-  "description": "Generate compatible hexagon, square, and rhombus tesselations as board data, piece geometry, or SVG.",
+  "description": "Generate compatible hexagon, square, and rhombus tessellations as board data, piece geometry, or SVG.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jaredly/tesselations.git"
+    "url": "git+https://github.com/jaredly/tessellations.git"
   },
-  "homepage": "https://github.com/jaredly/tesselations#readme",
+  "homepage": "https://github.com/jaredly/tessellations#readme",
   "bugs": {
-    "url": "https://github.com/jaredly/tesselations/issues"
+    "url": "https://github.com/jaredly/tessellations/issues"
   },
   "keywords": [
     "tessellation",
@@ -27,7 +27,7 @@
     "CHANGELOG.md"
   ],
   "bin": {
-    "tesselations": "./dist/src/cli/tessera.js"
+    "tessellations": "./dist/src/cli/tessera.js"
   },
   "exports": {
     ".": {
@@ -38,11 +38,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "draw": "pnpm --silent run build && pnpm --filter tesselations-studio dev",
+    "draw": "pnpm --silent run build && pnpm --filter tessellations-studio dev",
     "test": "pnpm run build && node --test dist/test/*.test.js",
-    "test:draw": "pnpm run build && pnpm --filter tesselations-studio test",
-    "test:draw:e2e": "pnpm run build && pnpm --filter tesselations-studio test:e2e",
-    "tesselations": "pnpm --silent run build && node dist/src/cli/tessera.js",
+    "test:draw": "pnpm run build && pnpm --filter tessellations-studio test",
+    "test:draw:e2e": "pnpm run build && pnpm --filter tessellations-studio test:e2e",
+    "tessellations": "pnpm --silent run build && node dist/src/cli/tessera.js",
     "prepack": "pnpm run build"
   },
   "devDependencies": {

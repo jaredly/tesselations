@@ -6,7 +6,7 @@ import {
   type PiecePathCommand,
   type Point,
   type TileShape,
-} from 'tesselations';
+} from 'tessellations';
 import { colors } from './colors'
 
 const PREVIEW_SIZE = 10;

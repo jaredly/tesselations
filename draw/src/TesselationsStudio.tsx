@@ -52,14 +52,14 @@ import {
     type StudioColor,
     type StudioMode,
     type StudioState,
-    type TesselationsStudioPaths,
+    type TessellationsStudioPaths,
 } from './studio-state.js';
 
-export type {TesselationsStudioPaths} from './studio-state.js';
+export type {TessellationsStudioPaths} from './studio-state.js';
 
-export interface TesselationsStudioProps {
-    readonly value: TesselationsStudioPaths;
-    readonly onChange: (value: TesselationsStudioPaths) => void;
+export interface TessellationsStudioProps {
+    readonly value: TessellationsStudioPaths;
+    readonly onChange: (value: TessellationsStudioPaths) => void;
     readonly className?: string;
 }
 
@@ -115,11 +115,11 @@ const DRAG_THRESHOLD_PX = 3;
 const DOUBLE_TAP_DELAY_MS = 350;
 const DOUBLE_TAP_DISTANCE_PX = 22;
 
-export function TesselationsStudio({value, onChange, className}: TesselationsStudioProps) {
+export function TessellationsStudio({value, onChange, className}: TessellationsStudioProps) {
     const initialState = useMemo(() => createStudioState(value), []);
     const [state, setState] = useState(initialState);
     const stateRef = useRef(state);
-    const lastEmittedRef = useRef<TesselationsStudioPaths | null>(null);
+    const lastEmittedRef = useRef<TessellationsStudioPaths | null>(null);
     const mountedRef = useRef(false);
     const editorRef = useRef<SVGSVGElement>(null);
     const pathDialogRef = useRef<HTMLDialogElement>(null);
@@ -199,7 +199,7 @@ export function TesselationsStudio({value, onChange, className}: TesselationsStu
             ? 'M 40 210 L 160 90 L 280 210 L 160 330 Z'
             : 'M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z';
     const history = state.histories[state.activeColor][state.mode];
-    const classes = ['tesselations-studio', className].filter(Boolean).join(' ');
+    const classes = ['tessellations-studio', className].filter(Boolean).join(' ');
 
     function resolvedActiveNodes(): PathNode[] {
         return parsePathDataToNodes(serializePath(currentEditorPath(stateRef.current)));
@@ -681,7 +681,7 @@ export function TesselationsStudio({value, onChange, className}: TesselationsStu
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `tesselations-${preview.snapshot.shape}-10x10.svg`;
+        link.download = `tessellations-${preview.snapshot.shape}-10x10.svg`;
         link.hidden = true;
         document.body.append(link);
         link.click();
@@ -694,7 +694,7 @@ export function TesselationsStudio({value, onChange, className}: TesselationsStu
             <main className="app-shell">
                 <header className="toolbar">
                     <div>
-                        <h1>Tesselations Path Studio</h1>
+                        <h1>Tessellations Path Studio</h1>
                         <p className="toolbar-subtitle">Fundamental edge path</p>
                     </div>
                     <div className="toolbar-controls">
@@ -959,7 +959,7 @@ export function TesselationsStudio({value, onChange, className}: TesselationsStu
                     <div
                         className="board-preview-surface"
                         role="img"
-                        aria-label="Generated 10 by 10 Tesselations board"
+                        aria-label="Generated 10 by 10 Tessellations board"
                         aria-busy={preview.busy}
                         dangerouslySetInnerHTML={preview.svg === null ? undefined : {__html: preview.svg}}
                     />

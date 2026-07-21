@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import * as tesselations from "../src/index.js";
+import * as tessellations from "../src/index.js";
 import {
   piecesFromSolvedBoard,
   solveBoard,
@@ -29,7 +29,7 @@ type HasSvgRenderer = "renderBoardSvg" extends keyof PublicModule ? true : false
 type HasEnumeration = "enumerateBoards" extends keyof PublicModule ? true : false;
 
 test("the public runtime exposes exactly the two supported operations", () => {
-  assert.deepEqual(Object.keys(tesselations).sort(), ["piecesFromSolvedBoard", "solveBoard"]);
+  assert.deepEqual(Object.keys(tessellations).sort(), ["piecesFromSolvedBoard", "solveBoard"]);
   assert.equal(false satisfies HasInternalSearch, false);
   assert.equal(false satisfies HasSvgRenderer, false);
   assert.equal(false satisfies HasEnumeration, false);

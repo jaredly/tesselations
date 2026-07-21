@@ -7,7 +7,7 @@ async function expectNoPageErrors(page: Page) {
         if (message.type() === 'error') errors.push(message.text());
     });
     await page.goto('/');
-    await expect(page.getByRole('heading', {name: 'Tesselations Path Studio'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Tessellations Path Studio'})).toBeVisible();
     return errors;
 }
 
@@ -87,5 +87,5 @@ test('draws freehand and generates a downloadable board preview', async ({page})
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', {name: 'Download SVG'}).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('tesselations-hex-10x10.svg');
+    expect(download.suggestedFilename()).toBe('tessellations-hex-10x10.svg');
 });

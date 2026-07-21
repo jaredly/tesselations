@@ -21,9 +21,9 @@ import {
   type OpenPath,
 } from "./path.js";
 
-const PATH_ID = "tesselations-edge-path";
-const RED_PATH_ID = "tesselations-edge-path-red";
-const BLUE_PATH_ID = "tesselations-edge-path-blue";
+const PATH_ID = "tessellations-edge-path";
+const RED_PATH_ID = "tessellations-edge-path-red";
+const BLUE_PATH_ID = "tessellations-edge-path-blue";
 const STROKE_WIDTH = 0.35;
 const BORDER_COLOR = "#000000";
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });

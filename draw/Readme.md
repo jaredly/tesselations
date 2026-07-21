@@ -1,14 +1,14 @@
-# Tesselations Studio
+# Tessellations Studio
 
-Tesselations Studio is a controlled React editor for authoring tile-edge paths
-and previewing them as hexagon, square, and rhombus tesselations.
+Tessellations Studio is a controlled React editor for authoring tile-edge paths
+and previewing them as hexagon, square, and rhombus tessellations.
 
 ## Install
 
 Install the Studio and its React 18+ peer dependency:
 
 ```sh
-npm install tesselations-studio react
+npm install tessellations-studio react
 ```
 
 ## Usage
@@ -19,19 +19,19 @@ application state:
 ```tsx
 import { useState } from "react";
 import {
-  TesselationsStudio,
-  type TesselationsStudioPaths,
-} from "tesselations-studio";
-import "tesselations-studio/styles.css";
+  TessellationsStudio,
+  type TessellationsStudioPaths,
+} from "tessellations-studio";
+import "tessellations-studio/styles.css";
 
-const initialPaths: TesselationsStudioPaths = {
+const initialPaths: TessellationsStudioPaths = {
   red: "M 0 0 C .2 -.3 .8 -.3 1 0",
 };
 
 export function PathEditor() {
   const [paths, setPaths] = useState(initialPaths);
 
-  return <TesselationsStudio value={paths} onChange={setPaths} />;
+  return <TessellationsStudio value={paths} onChange={setPaths} />;
 }
 ```
 
@@ -39,19 +39,19 @@ export function PathEditor() {
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `value` | `TesselationsStudioPaths` | The controlled red and optional blue paths. |
-| `onChange` | `(value: TesselationsStudioPaths) => void` | Called with normalized paths after an edit. |
+| `value` | `TessellationsStudioPaths` | The controlled red and optional blue paths. |
+| `onChange` | `(value: TessellationsStudioPaths) => void` | Called with normalized paths after an edit. |
 | `className` | `string` | Optional class added to the Studio root element. |
 
-The package exports both `TesselationsStudioPaths` and
-`TesselationsStudioProps` for TypeScript consumers.
+The package exports both `TessellationsStudioPaths` and
+`TessellationsStudioProps` for TypeScript consumers.
 
 ## Path behavior
 
 The controlled value has this shape:
 
 ```ts
-interface TesselationsStudioPaths {
+interface TessellationsStudioPaths {
   readonly red: string;
   readonly blue?: string;
 }

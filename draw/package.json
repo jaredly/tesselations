@@ -1,17 +1,17 @@
 {
-  "name": "tesselations-studio",
+  "name": "tessellations-studio",
   "version": "0.1.0",
-  "description": "A controlled React editor for authoring and previewing tesselation edge paths.",
+  "description": "A controlled React editor for authoring and previewing tessellation edge paths.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jaredly/tesselations.git",
+    "url": "git+https://github.com/jaredly/tessellations.git",
     "directory": "draw"
   },
-  "homepage": "https://github.com/jaredly/tesselations/tree/main/draw#readme",
+  "homepage": "https://github.com/jaredly/tessellations/tree/main/draw#readme",
   "bugs": {
-    "url": "https://github.com/jaredly/tesselations/issues"
+    "url": "https://github.com/jaredly/tessellations/issues"
   },
   "keywords": [
     "tessellation",
@@ -49,7 +49,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "tesselations": "workspace:*"
+    "tessellations": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18"

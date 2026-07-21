@@ -1,2 +1,2 @@
-export {TesselationsStudio} from './TesselationsStudio.js';
-export type {TesselationsStudioPaths, TesselationsStudioProps} from './TesselationsStudio.js';
+export {TessellationsStudio} from './TessellationsStudio.js';
+export type {TessellationsStudioPaths, TessellationsStudioProps} from './TessellationsStudio.js';
