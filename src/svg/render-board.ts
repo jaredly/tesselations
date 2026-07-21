@@ -34,7 +34,8 @@ import {
 const PATH_ID = "tessera-edge-path";
 const RED_PATH_ID = "tessera-edge-path-red";
 const BLUE_PATH_ID = "tessera-edge-path-blue";
-const STROKE_WIDTH = 1.25;
+const STROKE_WIDTH = 0.35;
+const BORDER_COLOR = "#000000";
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
 
 interface EdgePathGeometry {
@@ -47,6 +48,7 @@ interface EdgePathGeometry {
 export interface RenderBoardSvgOptions {
   readonly pathData?: string;
   readonly bluePathData?: string;
+  readonly colorBorders?: boolean;
 }
 
 const DEFAULT_EDGE_PATH: EdgePathGeometry = Object.freeze({
@@ -165,8 +167,9 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
       const pathId = blueEdgePath === undefined
         ? PATH_ID
         : (label.color === "blue" ? BLUE_PATH_ID : RED_PATH_ID);
+      const stroke = options.colorBorders === true ? COLORS[label.color] : BORDER_COLOR;
       uses.push(
-        `  <use href="#${pathId}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${COLORS[label.color]}" transform="${matrixAttribute(matrix)}"/>`,
+        `  <use href="#${pathId}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${stroke}" transform="${matrixAttribute(matrix)}"/>`,
       );
     }
 

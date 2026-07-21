@@ -24,10 +24,24 @@ test("one tile emits one closed fill, six uses, and one source path", () => {
   assert.equal(svg.match(/<path /g)?.length, 2);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="/);
   assert.match(svg, /fill="none"/);
+  assert.match(svg, /stroke-width="0\.35"/);
+  assert.equal(svg.match(/stroke="#000000"/g)?.length, 6);
+  assert.doesNotMatch(svg, /stroke="#(?:d32f2f|1976d2)"/);
   assert.match(
     svg,
     /<path data-tile-fill="true" data-cell-index="0" data-tile-type="0" data-rotation="0" d="M [^"]+ Z" fill="#4e79a7" fill-rule="nonzero"\/>/,
   );
+});
+
+test("colored borders are an explicit renderer option", () => {
+  const svg = renderBoardSvg(
+    { width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] },
+    { colorBorders: true },
+  );
+  assert.match(svg, /stroke="#d32f2f"/);
+  assert.match(svg, /stroke="#1976d2"/);
+  assert.doesNotMatch(svg, /stroke="#000000"/);
+  assert.match(svg, /stroke-width="0\.35"/);
 });
 
 test("all oriented states emit edge metadata from the tile model", () => {
@@ -152,7 +166,7 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
   assert.equal(first, second);
   assert.equal(
     createHash("sha256").update(first).digest("hex"),
-    "d589736e1b2bbb65b00967f9cf3b91b2038ebc89cb624565c3d4c687af8b04d6",
+    "200d63727ac62602dc12803e34630fcaee466d7e3d3ef3cca9dd4bfcb9b72170",
   );
 });
 

@@ -35,7 +35,7 @@ import { parsePathDataToNodes } from "./path-data.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STROKE_COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
-const PREVIEW_STROKE_WIDTH = 0.045;
+const PREVIEW_STROKE_WIDTH = 0.02;
 const DRAG_THRESHOLD_PX = 3;
 const DOUBLE_TAP_DELAY_MS = 350;
 const DOUBLE_TAP_DISTANCE_PX = 22;

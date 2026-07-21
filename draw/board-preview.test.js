@@ -36,8 +36,9 @@ describe("Studio board preview", () => {
     });
     expect(result.svg).toStartWith("<svg ");
     expect(fillCount(result.svg)).toBe(100);
-    expect(result.svg).toContain('stroke="#d32f2f"');
-    expect(result.svg).toContain('stroke="#1976d2"');
+    expect(result.svg).toContain('stroke-width="0.35"');
+    expect(result.svg).toContain('stroke="#000000"');
+    expect(result.svg).not.toMatch(/stroke="#(?:d32f2f|1976d2)"/);
     const emittedFills = [...result.svg.matchAll(/data-tile-fill="true"[^>]+ fill="#([0-9a-f]{6})"/g)]
       .map((match) => match[1]);
     expect(emittedFills).toHaveLength(100);
@@ -73,4 +74,3 @@ describe("Studio board preview", () => {
     expect(result.seed.length).toBeGreaterThan(0);
   });
 });
-

@@ -81,6 +81,8 @@ Each path file contains path `d` data, not a complete `<svg>` or `<path>`
 element. `--path` selects the red path and `--blue-path` selects the blue path;
 both require `--svg`. The blue option may be used without `--path`, in which
 case red remains built in. Omitting blue reflects the selected red path.
+SVG borders are thin and black by default; pass `--color-borders` to render
+red and blue border strokes instead. The flag requires `--svg`.
 
 Enumerate solutions as NDJSON, followed by a summary record:
 

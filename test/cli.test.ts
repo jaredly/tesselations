@@ -42,7 +42,29 @@ test("generate --svg writes SVG and preserves JSON stdout", async () => {
     assert.equal(result.code, 0, result.stderr);
     const json = JSON.parse(result.stdout) as Record<string, unknown>;
     assert.equal(json["status"], "solved");
-    assert.match(await readFile(svgPath, "utf8"), /^<svg /);
+    const svg = await readFile(svgPath, "utf8");
+    assert.match(svg, /^<svg /);
+    assert.match(svg, /stroke-width="0\.35"/);
+    assert.match(svg, /stroke="#000000"/);
+    assert.doesNotMatch(svg, /stroke="#(?:d32f2f|1976d2)"/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("generate --color-borders opts into red and blue SVG borders", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const svgPath = join(directory, "colored.svg");
+    const result = await runCli([
+      "generate", "--width", "1", "--height", "1", "--seed", "colored-borders",
+      "--svg", svgPath, "--color-borders",
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const svg = await readFile(svgPath, "utf8");
+    assert.match(svg, /stroke="#d32f2f"/);
+    assert.match(svg, /stroke="#1976d2"/);
+    assert.doesNotMatch(svg, /stroke="#000000"/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -249,6 +271,14 @@ test("blue path option errors are early and do not create SVG output", async () 
   }
 });
 
+test("--color-borders requires SVG output", async () => {
+  const result = await runCli([
+    "generate", "--width", "1", "--height", "1", "--color-borders",
+  ]);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /--color-borders requires --svg/);
+});
+
 test("unsolved generation with a valid custom path still does not create an SVG", async () => {
   const directory = await temporaryDirectory();
   try {
@@ -274,9 +304,12 @@ test("help documents SVG output for single-board commands", async () => {
   assert.match(result.stdout, /generate .*\[--svg <file>\] \[--path <file>\]/);
   assert.match(result.stdout, /validate .*\[--blue-path <file>\]/);
   assert.match(result.stdout, /generate .*\[--blue-path <file>\]/);
+  assert.match(result.stdout, /validate .*\[--color-borders\]/);
+  assert.match(result.stdout, /generate .*\[--color-borders\]/);
   assert.doesNotMatch(result.stdout, /enumerate .*--svg/);
   assert.doesNotMatch(result.stdout, /enumerate .*--path/);
-  assert.match(result.stdout, /--path and --blue-path require --svg/);
+  assert.doesNotMatch(result.stdout, /enumerate .*--color-borders/);
+  assert.match(result.stdout, /--path, --blue-path, and --color-borders require --svg/);
   assert.match(result.stdout, /--shape <hex\|square\|rhombus>/);
   assert.match(result.stdout, /--rhombus-angle <degrees>/);
 });

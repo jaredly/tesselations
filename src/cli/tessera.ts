@@ -132,11 +132,11 @@ function printJson(value: unknown): void {
 function usage(): string {
   return [
     "Usage:",
-    "  tessera validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>]",
-    "  tessera generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>]",
+    "  tessera validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
+    "  tessera generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
     "  tessera enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
     "",
-    "  --path and --blue-path require --svg and supply studio-exported red and blue SVG path data",
+    "  --path, --blue-path, and --color-borders require --svg; borders are black unless --color-borders is set",
   ].join("\n");
 }
 
@@ -149,11 +149,18 @@ async function svgOutputOptions(parsed: ParsedArguments): Promise<SvgOutputOptio
   const outputPath = fileFlag(parsed.flags, "svg");
   const customPath = fileFlag(parsed.flags, "path");
   const customBluePath = fileFlag(parsed.flags, "blue-path");
-  if (customPath === undefined && customBluePath === undefined) {
+  const colorBorders = parsed.flags.has("color-borders");
+  if (customPath === undefined && customBluePath === undefined && !colorBorders) {
     return { ...(outputPath === undefined ? {} : { outputPath }), renderOptions: {} };
   }
   if (outputPath === undefined) {
-    throw new Error(customPath !== undefined ? "--path requires --svg" : "--blue-path requires --svg");
+    if (customPath !== undefined) {
+      throw new Error("--path requires --svg");
+    }
+    if (customBluePath !== undefined) {
+      throw new Error("--blue-path requires --svg");
+    }
+    throw new Error("--color-borders requires --svg");
   }
   const pathData = customPath === undefined ? undefined : await readFile(customPath, "utf8");
   const bluePathData = customBluePath === undefined
@@ -170,6 +177,7 @@ async function svgOutputOptions(parsed: ParsedArguments): Promise<SvgOutputOptio
     renderOptions: {
       ...(pathData === undefined ? {} : { pathData }),
       ...(bluePathData === undefined ? {} : { bluePathData }),
+      ...(colorBorders ? { colorBorders: true } : {}),
     },
   };
 }

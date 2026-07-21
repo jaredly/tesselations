@@ -405,7 +405,7 @@ input:focus-visible,
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 0.045;
+  stroke-width: 0.02;
 }
 
 .path-dialog,

@@ -29,7 +29,7 @@ export function renderBoardPreview({
     svg: renderBoardSvg(result.board, {
       pathData: redPathData,
       bluePathData,
+      colorBorders: false,
     }),
   };
 }
-

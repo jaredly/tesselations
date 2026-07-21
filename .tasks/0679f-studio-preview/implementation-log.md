@@ -58,3 +58,21 @@
   property: process`. A clean connector-session retry reproduced the failure,
   and setup fails before its troubleshooting API becomes available. No
   unsupported alternate browser backend was used.
+
+## Follow-up: Border presentation
+
+* Changed production SVG borders to thin black strokes by default
+  (`stroke="#000000"`, `stroke-width="0.35"`).
+* Added renderer option `colorBorders` and CLI flag `--color-borders` to opt
+  back into red/blue strokes. The CLI flag requires `--svg` and is documented
+  in help and README.
+* Locked the Studio 10x10 adapter to black borders. A follow-up clarification
+  restored red/blue borders for individual tile thumbnails while retaining
+  their thinner `stroke-width: 0.02`.
+* Added library, CLI, and Studio coverage for black defaults, colored opt-in,
+  thin widths, flag validation, and help text.
+* Verification: 113 production/CLI tests pass, 44 Draw Studio tests pass, the
+  browser bundle builds, and `git diff --check` passes.
+* Issue: the canonical SVG hash changed because stroke color, width, padding,
+  and serialized output intentionally changed. Updated the snapshot to the new
+  deterministic hash; no workaround was required.
