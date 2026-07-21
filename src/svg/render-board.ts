@@ -1,4 +1,9 @@
-import { boardShape, isPlacementForShape, type Board } from "../model/board.js";
+import {
+  boardRhombusAngleDegrees,
+  boardShape,
+  isPlacementForShape,
+  type Board,
+} from "../model/board.js";
 import { coordinates } from "../model/hex-grid.js";
 import { tileSystem } from "../model/tile.js";
 import {
@@ -115,8 +120,9 @@ function assertRenderableDimensions(board: Board): void {
 export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}): string {
   assertRenderableDimensions(board);
   const shape = boardShape(board);
+  const rhombusAngleDegrees = boardRhombusAngleDegrees(board);
   const system = tileSystem(shape);
-  const layout = renderLayout(shape);
+  const layout = renderLayout(shape, rhombusAngleDegrees);
   const redEdgePath = resolveEdgePath(options);
   const blueEdgePath = options.bluePathData === undefined
     ? undefined

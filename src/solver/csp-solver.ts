@@ -64,7 +64,15 @@ function boardFromDomains(options: NormalizedOptions, domains: readonly bigint[]
     const tile = options.system.orientedTiles[state];
     return tile === undefined ? null : { tileType: tile.tileType, rotation: tile.rotation };
   });
-  return { shape: options.shape, width: options.width, height: options.height, cells };
+  return {
+    shape: options.shape,
+    ...(options.rhombusAngleDegrees === undefined
+      ? {}
+      : { rhombusAngleDegrees: options.rhombusAngleDegrees }),
+    width: options.width,
+    height: options.height,
+    cells,
+  };
 }
 
 export function search(options: NormalizedOptions, searchOptions: SearchOptions): SearchResult {

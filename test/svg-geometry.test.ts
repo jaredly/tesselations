@@ -3,13 +3,16 @@ import test from "node:test";
 
 import { DIRECTIONS, type Direction } from "../src/model/hex-grid.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
-import { SQUARE_SYSTEM } from "../src/model/tile.js";
+import { RHOMBUS_SYSTEM, SQUARE_SYSTEM } from "../src/model/tile.js";
 import type { SquareDirection } from "../src/model/square-grid.js";
 import {
   cellCenter,
   edgeEndpoints,
   edgePathPlacementTransform,
   edgePathTransform,
+  rhombusCellCenter,
+  rhombusEdgeEndpoints,
+  rhombusVertices,
   squareCellCenter,
   squareEdgeEndpoints,
   squareVertices,
@@ -289,5 +292,66 @@ test("all square tile contours traverse four continuous transformed sides", () =
         }
       }
     }
+  }
+});
+
+test("rhombus geometry uses equal sides and the selected lattice angle", () => {
+  for (const angle of [25, 60, 90, 127.5]) {
+    const vertices = rhombusVertices(angle);
+    assert.equal(vertices.length, 4);
+    const lengths = vertices.map((vertex, index) => {
+      const next = vertices[(index + 1) % vertices.length];
+      return Math.hypot((next?.x ?? 0) - vertex.x, (next?.y ?? 0) - vertex.y);
+    });
+    for (const length of lengths) {
+      close(length, nativePathLength);
+    }
+    const q = rhombusCellCenter(1, 0, angle);
+    const r = rhombusCellCenter(0, 1, angle);
+    close(q.x, nativePathLength);
+    close(q.y, 0);
+    close(Math.hypot(r.x, r.y), nativePathLength);
+    close(Math.atan2(r.y, r.x) * 180 / Math.PI, angle);
+  }
+
+  const rhombusSquare = rhombusVertices(90);
+  const square = squareVertices();
+  rhombusSquare.forEach((point, index) => pointClose(point, square[index] ?? point));
+});
+
+test("rhombus edges bisect skewed neighbor center vectors", () => {
+  const deltas: readonly (readonly [number, number])[] = [
+    [0, -1], [1, 0], [0, 1], [-1, 0],
+  ];
+  for (const angle of [33, 90, 141]) {
+    const origin = rhombusCellCenter(0, 0, angle);
+    for (let direction = 0; direction < 4; direction += 1) {
+      const delta = deltas[direction];
+      const neighbor = rhombusCellCenter(delta?.[0] ?? 0, delta?.[1] ?? 0, angle);
+      const [start, end] = rhombusEdgeEndpoints(origin, direction as SquareDirection, angle);
+      pointClose(
+        { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+        { x: neighbor.x / 2, y: neighbor.y / 2 },
+      );
+    }
+  }
+});
+
+test("matching rhombus neighbors produce identical custom-path transforms", () => {
+  const angle = 72.25;
+  const source = RHOMBUS_SYSTEM.orientedTile(0, 0);
+  const neighbor = RHOMBUS_SYSTEM.orientedTile(1, 1);
+  const sourceMatrix = edgePathTransform(
+    ...rhombusEdgeEndpoints(rhombusCellCenter(0, 0, angle), 1, angle),
+    source.edges[1]?.color ?? "red",
+    source.edges[1]?.sign ?? 1,
+  );
+  const neighborMatrix = edgePathTransform(
+    ...rhombusEdgeEndpoints(rhombusCellCenter(1, 0, angle), 3, angle),
+    neighbor.edges[3]?.color ?? "red",
+    neighbor.edges[3]?.sign ?? 1,
+  );
+  for (const key of ["a", "b", "c", "d", "e", "f"] as const) {
+    close(sourceMatrix[key], neighborMatrix[key]);
   }
 });

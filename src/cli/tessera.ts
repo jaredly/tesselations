@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 
 import { boardDocument, parseBoard, type Board } from "../model/board.js";
-import { resolveShape, type TileShape } from "../model/shape.js";
+import { resolveRhombusAngleDegrees, resolveShape, type TileShape } from "../model/shape.js";
 import { enumerateBoards } from "../solver/enumerate.js";
 import { generateBoard } from "../solver/generate.js";
 import type { GenerateOptions } from "../solver/constraints.js";
@@ -78,7 +78,7 @@ function shapeFlag(
 ): TileShape {
   const value = flags.get("shape");
   if (value === true) {
-    throw new Error("--shape requires hex or square");
+    throw new Error("--shape requires hex, square, or rhombus");
   }
   return resolveShape(value ?? configValue);
 }
@@ -106,10 +106,17 @@ async function generationOptions(parsed: ParsedArguments): Promise<GenerateOptio
   const partialBoard = typeof partialFlag === "string"
     ? parseBoard(await readJson(partialFlag))
     : (config["partialBoard"] === undefined ? undefined : parseBoard(config["partialBoard"]));
+  const shape = shapeFlag(parsed.flags, config["shape"]);
+  const rhombusAngleDegrees = parsed.flags.has("rhombus-angle")
+    ? numericFlag(parsed.flags, "rhombus-angle")
+    : config["rhombusAngleDegrees"];
 
   return {
     ...(config as unknown as GenerateOptions),
-    shape: shapeFlag(parsed.flags, config["shape"]),
+    shape,
+    ...(rhombusAngleDegrees === undefined
+      ? {}
+      : { rhombusAngleDegrees: rhombusAngleDegrees as number }),
     width,
     height,
     ...(seedFlag === undefined ? {} : { seed: String(seedFlag) }),
@@ -126,8 +133,8 @@ function usage(): string {
   return [
     "Usage:",
     "  tessera validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>]",
-    "  tessera generate [--shape <hex|square>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>]",
-    "  tessera enumerate [--shape <hex|square>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+    "  tessera generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>]",
+    "  tessera enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
     "",
     "  --path and --blue-path require --svg and supply studio-exported red and blue SVG path data",
   ].join("\n");
@@ -193,6 +200,9 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
     : generateVariedBoard({ ...options, candidateCount: candidates });
   const result = variedResult ?? generateBoard(options);
   const metrics = result.board === undefined ? undefined : calculateVarietyMetrics(result.board);
+  const rhombusAngleDegrees = options.shape === "rhombus"
+    ? resolveRhombusAngleDegrees(options.rhombusAngleDegrees)
+    : undefined;
   if (svg.outputPath !== undefined && result.board !== undefined) {
     await writeFile(svg.outputPath, renderBoardSvg(result.board, svg.renderOptions), "utf8");
   }
@@ -201,7 +211,12 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
     command: "generate",
     status: result.status,
     seed: result.seed,
-    settings: { shape: options.shape, width: options.width, height: options.height },
+    settings: {
+      shape: options.shape,
+      ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
+      width: options.width,
+      height: options.height,
+    },
     stats: result.stats,
     ...(metrics === undefined ? {} : { metrics }),
     ...(variedResult === undefined

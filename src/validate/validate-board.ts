@@ -1,9 +1,14 @@
-import { boardShape, isPlacementForShape, type Board } from "../model/board.js";
+import {
+  boardRhombusAngleDegrees,
+  boardShape,
+  isPlacementForShape,
+  type Board,
+} from "../model/board.js";
 import { edgesMatch } from "../model/edge.js";
 import { tileSystem } from "../model/tile.js";
 
 export interface ValidationIssue {
-  readonly kind: "invalid-dimensions" | "invalid-placement" | "edge-mismatch";
+  readonly kind: "invalid-dimensions" | "invalid-geometry" | "invalid-placement" | "edge-mismatch";
   readonly index: number;
   readonly neighborIndex?: number;
   readonly direction?: number;
@@ -22,7 +27,6 @@ export interface ValidationOptions {
 
 export function validateBoard(board: Board, options: ValidationOptions = {}): ValidationResult {
   const issues: ValidationIssue[] = [];
-  const system = tileSystem(boardShape(board));
   const dimensionsValid = Number.isInteger(board.width)
     && Number.isInteger(board.height)
     && board.width > 0
@@ -37,6 +41,20 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
     });
     return { valid: false, complete: false, issues };
   }
+
+  let shape;
+  try {
+    shape = boardShape(board);
+    boardRhombusAngleDegrees(board);
+  } catch (error) {
+    issues.push({
+      kind: "invalid-geometry",
+      index: -1,
+      message: error instanceof Error ? error.message : "Invalid board geometry",
+    });
+    return { valid: false, complete: false, issues };
+  }
+  const system = tileSystem(shape);
 
   let complete = true;
   const validPlacements = new Array<boolean>(board.cells.length).fill(false);

@@ -1,5 +1,5 @@
 import { isRotation, isTileType } from "./tile.js";
-import { resolveShape, type TileShape } from "./shape.js";
+import { resolveRhombusAngleDegrees, resolveShape, type TileShape } from "./shape.js";
 import { tileSystem } from "./tile.js";
 
 export interface Placement {
@@ -9,6 +9,7 @@ export interface Placement {
 
 export interface Board {
   readonly shape?: TileShape;
+  readonly rhombusAngleDegrees?: number;
   readonly width: number;
   readonly height: number;
   readonly cells: readonly (Placement | null)[];
@@ -17,6 +18,7 @@ export interface Board {
 export interface BoardDocument {
   readonly schemaVersion: 1;
   readonly shape: TileShape;
+  readonly rhombusAngleDegrees?: number;
   readonly width: number;
   readonly height: number;
   readonly cells: readonly (Placement | null)[];
@@ -34,14 +36,30 @@ export function boardShape(board: Pick<Board, "shape">): TileShape {
   return resolveShape(board.shape);
 }
 
+export function boardRhombusAngleDegrees(
+  board: Pick<Board, "shape" | "rhombusAngleDegrees">,
+): number | undefined {
+  const shape = boardShape(board);
+  if (shape !== "rhombus") {
+    if (board.rhombusAngleDegrees !== undefined) {
+      throw new RangeError("rhombusAngleDegrees is only valid for rhombus boards");
+    }
+    return undefined;
+  }
+  return resolveRhombusAngleDegrees(board.rhombusAngleDegrees);
+}
+
 export function isPlacementForShape(value: unknown, shape?: TileShape): value is Placement {
   return tileSystem(shape).isPlacement(value);
 }
 
 export function boardDocument(board: Board): BoardDocument {
+  const shape = boardShape(board);
+  const rhombusAngleDegrees = boardRhombusAngleDegrees(board);
   return {
     schemaVersion: 1,
-    shape: boardShape(board),
+    shape,
+    ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
     width: board.width,
     height: board.height,
     cells: board.cells,
@@ -62,8 +80,16 @@ export function parseBoard(value: unknown): Board {
   if (!Array.isArray(candidate["cells"])) {
     throw new TypeError("Board cells must be an array");
   }
+  const shape = resolveShape(candidate["shape"]);
+  const rhombusAngleDegrees = boardRhombusAngleDegrees({
+    shape,
+    ...(candidate["rhombusAngleDegrees"] === undefined
+      ? {}
+      : { rhombusAngleDegrees: candidate["rhombusAngleDegrees"] as number }),
+  });
   return {
-    shape: resolveShape(candidate["shape"]),
+    shape,
+    ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
     width: candidate["width"] as number,
     height: candidate["height"] as number,
     cells: candidate["cells"] as readonly (Placement | null)[],

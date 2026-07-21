@@ -18,6 +18,7 @@
           <div class="mode-control shape-control" role="group" aria-label="Tile shape">
             <button id="hex-shape-button" class="mode-button" type="button" aria-pressed="true">Hex</button>
             <button id="square-shape-button" class="mode-button" type="button" aria-pressed="false">Square</button>
+            <button id="rhombus-shape-button" class="mode-button" type="button" aria-pressed="false">Rhombus</button>
           </div>
           <div class="mode-control" role="group" aria-label="Editing mode">
             <button id="path-mode-button" class="mode-button" type="button" aria-pressed="true">Path</button>
@@ -82,7 +83,15 @@
         <section class="preview-region" aria-labelledby="preview-heading">
           <div class="section-heading">
             <h2 id="preview-heading">Tile types</h2>
-            <span class="preview-mode">Rotation 0</span>
+            <div class="preview-heading-controls">
+              <div id="rhombus-angle-control" class="angle-control" hidden>
+                <label for="rhombus-angle-range">Angle</label>
+                <input id="rhombus-angle-range" type="range" min="1" max="179" step="0.5" value="60">
+                <input id="rhombus-angle-number" class="angle-number" type="number" min="0" max="180" step="any" value="60" aria-label="Rhombus angle in degrees">
+                <span aria-hidden="true">&deg;</span>
+              </div>
+              <span class="preview-mode">Rotation 0</span>
+            </div>
           </div>
           <div id="tile-grid" class="tile-grid"></div>
         </section>

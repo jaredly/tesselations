@@ -1,4 +1,9 @@
-import { boardShape, type Board, type Placement } from "../model/board.js";
+import {
+  boardRhombusAngleDegrees,
+  boardShape,
+  type Board,
+  type Placement,
+} from "../model/board.js";
 import type { TileShape } from "../model/shape.js";
 import { tileSystem } from "../model/tile.js";
 import type { TileSystem } from "../model/tile-system.js";
@@ -6,6 +11,7 @@ import { allStatesMask, stateMask } from "./bitset.js";
 
 export interface GenerateOptions {
   readonly shape?: TileShape;
+  readonly rhombusAngleDegrees?: number;
   readonly width: number;
   readonly height: number;
   readonly seed?: string | number;
@@ -33,6 +39,7 @@ export interface NormalizedTileCountBound {
 
 export interface NormalizedOptions {
   readonly shape: TileShape;
+  readonly rhombusAngleDegrees?: number;
   readonly system: TileSystem;
   readonly allStatesMask: bigint;
   readonly width: number;
@@ -103,6 +110,12 @@ function applyPlacement(
 export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
   validateDimensions(options.width, options.height);
   const system = tileSystem(options.shape);
+  const rhombusAngleDegrees = boardRhombusAngleDegrees({
+    shape: system.shape,
+    ...(options.rhombusAngleDegrees === undefined
+      ? {}
+      : { rhombusAngleDegrees: options.rhombusAngleDegrees }),
+  });
   if (options.timeoutMs !== undefined && (!Number.isFinite(options.timeoutMs) || options.timeoutMs < 0)) {
     throw new RangeError("timeoutMs must be a non-negative finite number");
   }
@@ -143,6 +156,9 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
     if (boardShape(options.partialBoard) !== system.shape) {
       throw new RangeError("Partial board shape must match generation shape");
     }
+    if (boardRhombusAngleDegrees(options.partialBoard) !== rhombusAngleDegrees) {
+      throw new RangeError("Partial board rhombus angle must match generation angle");
+    }
     if (options.partialBoard.width !== options.width || options.partialBoard.height !== options.height) {
       throw new RangeError("Partial board dimensions must match generation dimensions");
     }
@@ -160,6 +176,7 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
   const generatedSeed = options.seed ?? `${Date.now()}-${Math.random()}`;
   return {
     shape: system.shape,
+    ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
     system,
     allStatesMask: systemMask,
     width: options.width,

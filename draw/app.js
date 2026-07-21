@@ -1,4 +1,5 @@
 import {
+  DEFAULT_RHOMBUS_ANGLE_DEGREES,
   POINT_A,
   POINT_B,
   SAMPLE_DISTANCE,
@@ -22,6 +23,8 @@ import {
   previewViewBox,
   reflectPathAcrossBaseline,
   reshapeSegment,
+  resolveRhombusAngleDegrees,
+  rhombusEditorGuidePath,
   segmentFromNodes,
   serializePath,
   splitSegment,
@@ -52,6 +55,10 @@ const pathModeButton = document.querySelector("#path-mode-button");
 const drawModeButton = document.querySelector("#draw-mode-button");
 const hexShapeButton = document.querySelector("#hex-shape-button");
 const squareShapeButton = document.querySelector("#square-shape-button");
+const rhombusShapeButton = document.querySelector("#rhombus-shape-button");
+const rhombusAngleControl = document.querySelector("#rhombus-angle-control");
+const rhombusAngleRange = document.querySelector("#rhombus-angle-range");
+const rhombusAngleNumber = document.querySelector("#rhombus-angle-number");
 const undoButton = document.querySelector("#undo-button");
 const redoButton = document.querySelector("#redo-button");
 const deleteModeButton = document.querySelector("#delete-mode-button");
@@ -69,6 +76,7 @@ const dialogStatus = document.querySelector("#dialog-status");
 
 const state = {
   shape: "hex",
+  rhombusAngleDegrees: DEFAULT_RHOMBUS_ANGLE_DEGREES,
   mode: "path",
   activeColor: "red",
   paths: {
@@ -138,11 +146,15 @@ function previewPoints(system) {
   return system.vertices.map((point) => `${point.x},${point.y}`).join(" ");
 }
 
+function currentPreviewSystem() {
+  return previewSystem(state.shape, state.rhombusAngleDegrees);
+}
+
 function createPreviews() {
   if (!tileGrid) {
     return;
   }
-  const system = previewSystem(state.shape);
+  const system = currentPreviewSystem();
   tileGrid.replaceChildren();
   previewSources.length = 0;
   previewSvgs.length = 0;
@@ -356,6 +368,16 @@ function updateControls() {
   drawModeButton?.setAttribute("aria-pressed", String(!pathMode));
   hexShapeButton?.setAttribute("aria-pressed", String(state.shape === "hex"));
   squareShapeButton?.setAttribute("aria-pressed", String(state.shape === "square"));
+  rhombusShapeButton?.setAttribute("aria-pressed", String(state.shape === "rhombus"));
+  if (rhombusAngleControl) {
+    rhombusAngleControl.hidden = state.shape !== "rhombus";
+  }
+  if (rhombusAngleRange) {
+    rhombusAngleRange.value = String(state.rhombusAngleDegrees);
+  }
+  if (rhombusAngleNumber) {
+    rhombusAngleNumber.value = String(state.rhombusAngleDegrees);
+  }
   undoButton && (undoButton.disabled = history.past.length === 0);
   redoButton && (redoButton.disabled = history.future.length === 0);
   if (deleteModeButton) {
@@ -395,7 +417,7 @@ function render() {
   const viewBox = previewViewBox(normalizedRed, {
     bluePath: normalizedBlue,
     strokeWidth: PREVIEW_STROKE_WIDTH,
-    system: previewSystem(state.shape),
+    system: currentPreviewSystem(),
   });
   for (const source of previewSources) {
     source.red.setAttribute("d", state.normalizedPathData.red);
@@ -533,21 +555,53 @@ function switchColor(color) {
 }
 
 function switchShape(shape) {
-  if ((shape !== "hex" && shape !== "square") || shape === state.shape) {
+  if ((shape !== "hex" && shape !== "square" && shape !== "rhombus") || shape === state.shape) {
     return;
   }
   cancelInteraction();
   state.shape = shape;
   state.lastTouchTap = null;
-  editorBounds?.setAttribute(
-    "d",
-    shape === "square"
-      ? "M 40 210 L 160 90 L 280 210 L 160 330 Z"
-      : "M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z",
-  );
+  updateEditorGuide();
   createPreviews();
-  setStatus(shape === "square" ? "Square tiles" : "Hex tiles");
+  setStatus(shape === "rhombus" ? "Rhombus tiles" : (shape === "square" ? "Square tiles" : "Hex tiles"));
   render();
+}
+
+function updateEditorGuide() {
+  if (!editorBounds) {
+    return;
+  }
+  if (state.shape === "rhombus") {
+    editorBounds.setAttribute("d", rhombusEditorGuidePath(state.rhombusAngleDegrees));
+  } else {
+    editorBounds.setAttribute(
+      "d",
+      state.shape === "square"
+        ? "M 40 210 L 160 90 L 280 210 L 160 330 Z"
+        : "M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z",
+    );
+  }
+}
+
+function setRhombusAngle(value) {
+  let angle;
+  try {
+    angle = resolveRhombusAngleDegrees(Number(value));
+  } catch {
+    return false;
+  }
+  if (angle === state.rhombusAngleDegrees) {
+    updateControls();
+    return true;
+  }
+  cancelInteraction();
+  state.rhombusAngleDegrees = angle;
+  state.lastTouchTap = null;
+  updateEditorGuide();
+  createPreviews();
+  setStatus(`${angle} degree rhombus`);
+  render();
+  return true;
 }
 
 function editTarget(event) {
@@ -863,6 +917,21 @@ redSideButton?.addEventListener("click", () => switchColor("red"));
 blueSideButton?.addEventListener("click", () => switchColor("blue"));
 hexShapeButton?.addEventListener("click", () => switchShape("hex"));
 squareShapeButton?.addEventListener("click", () => switchShape("square"));
+rhombusShapeButton?.addEventListener("click", () => switchShape("rhombus"));
+rhombusAngleRange?.addEventListener("input", () => {
+  setRhombusAngle(rhombusAngleRange.value);
+});
+rhombusAngleNumber?.addEventListener("input", () => {
+  if (rhombusAngleNumber.value !== "") {
+    setRhombusAngle(rhombusAngleNumber.value);
+  }
+});
+rhombusAngleNumber?.addEventListener("change", () => {
+  if (!setRhombusAngle(rhombusAngleNumber.value)) {
+    rhombusAngleNumber.value = String(state.rhombusAngleDegrees);
+    setStatus("Angle must be between 0 and 180");
+  }
+});
 undoButton?.addEventListener("click", undo);
 redoButton?.addEventListener("click", redo);
 deleteModeButton?.addEventListener("click", () => {

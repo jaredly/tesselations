@@ -20,6 +20,7 @@ export interface TileSystem {
   readonly rotationCount: number;
   readonly stateCount: number;
   readonly orientedTiles: readonly SystemOrientedTile[];
+  rotationEdgeOffset(rotation: number): number;
   opposite(direction: number): number;
   neighborIndex(width: number, height: number, index: number, direction: number): number | null;
   stateId(tileType: number, rotation: number): number;

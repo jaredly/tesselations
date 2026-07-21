@@ -119,6 +119,7 @@ function createTileSystem(
   baseEdgeFactory: (tileType: number) => readonly EdgeLabel[],
   oppositeDirection: (direction: number) => number,
   neighbor: (width: number, height: number, index: number, direction: number) => number | null,
+  rotationEdgeOffset: (rotation: number) => number = (rotation) => rotation,
 ): TileSystem {
   const rotationCount = rotations.length;
   const isSystemTileType = (value: unknown): value is number => (
@@ -137,7 +138,8 @@ function createTileSystem(
       tileType,
       rotation,
       edges: Object.freeze(directions.map((worldEdge) => {
-        const sourceEdge = (worldEdge - rotation + directions.length) % directions.length;
+        const edgeOffset = rotationEdgeOffset(rotation);
+        const sourceEdge = (worldEdge - edgeOffset + directions.length) % directions.length;
         const edge = edges[sourceEdge];
         if (edge === undefined) {
           throw new RangeError(`Missing ${shape} edge ${sourceEdge}`);
@@ -156,6 +158,12 @@ function createTileSystem(
     rotationCount,
     stateCount: orientedTiles.length,
     orientedTiles,
+    rotationEdgeOffset(rotation) {
+      if (!isSystemRotation(rotation)) {
+        throw new RangeError(`Invalid ${shape} rotation: ${rotation}`);
+      }
+      return rotationEdgeOffset(rotation);
+    },
     opposite(direction) {
       if (!directions.includes(direction)) {
         throw new RangeError(`Invalid ${shape} direction: ${direction}`);
@@ -205,6 +213,16 @@ function squareBaseEdges(tileType: number): readonly EdgeLabel[] {
   ];
 }
 
+function rhombusBaseEdges(tileType: number): readonly EdgeLabel[] {
+  const sign = tileType === 0 ? 1 : -1;
+  return [
+    { color: "red", sign: sign as BoundarySign },
+    { color: "red", sign: -sign as BoundarySign },
+    { color: "blue", sign: sign as BoundarySign },
+    { color: "blue", sign: -sign as BoundarySign },
+  ];
+}
+
 export const HEX_SYSTEM = createTileSystem(
   "hex",
   DIRECTIONS,
@@ -235,6 +253,30 @@ export const SQUARE_SYSTEM = createTileSystem(
   ),
 );
 
+export const RHOMBUS_TILE_TYPES = [0, 1] as const;
+export const RHOMBUS_ROTATIONS = [0, 1] as const;
+
+export const RHOMBUS_SYSTEM = createTileSystem(
+  "rhombus",
+  SQUARE_DIRECTIONS,
+  SQUARE_FORWARD_DIRECTIONS,
+  RHOMBUS_TILE_TYPES,
+  RHOMBUS_ROTATIONS,
+  rhombusBaseEdges,
+  (direction) => squareOpposite(direction as 0 | 1 | 2 | 3),
+  (width, height, index, direction) => squareNeighborIndex(
+    width,
+    height,
+    index,
+    direction as 0 | 1 | 2 | 3,
+  ),
+  (rotation) => rotation * 2,
+);
+
 export function tileSystem(shape?: TileShape): TileSystem {
-  return resolveShape(shape) === "square" ? SQUARE_SYSTEM : HEX_SYSTEM;
+  const resolved = resolveShape(shape);
+  if (resolved === "square") {
+    return SQUARE_SYSTEM;
+  }
+  return resolved === "rhombus" ? RHOMBUS_SYSTEM : HEX_SYSTEM;
 }

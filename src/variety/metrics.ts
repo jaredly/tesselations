@@ -1,4 +1,4 @@
-import { boardShape, type Board } from "../model/board.js";
+import { boardRhombusAngleDegrees, boardShape, type Board } from "../model/board.js";
 import { tileSystem } from "../model/tile.js";
 import type { TileSystem } from "../model/tile-system.js";
 
@@ -117,6 +117,7 @@ export function calculateVarietyMetrics(
   board: Board,
   targetTileFrequencies?: readonly number[],
 ): VarietyMetrics {
+  boardRhombusAngleDegrees(board);
   const system = tileSystem(boardShape(board));
   const tileTypeCounts = new Array<number>(system.tileTypes.length).fill(0);
   const rotationCounts = new Array<number>(system.rotations.length).fill(0);

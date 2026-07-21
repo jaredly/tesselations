@@ -4,7 +4,7 @@ import test from "node:test";
 
 import type { Board } from "../src/model/board.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
-import { SQUARE_SYSTEM } from "../src/model/tile.js";
+import { RHOMBUS_SYSTEM, SQUARE_SYSTEM } from "../src/model/tile.js";
 import { colors } from "../src/svg/colors.js";
 import { fundamentalPath, nativePathLength } from "../src/svg/path.js";
 import { renderBoardSvg } from "../src/svg/render-board.js";
@@ -322,4 +322,67 @@ test("square custom paths drive fills and expand square bounds", () => {
   const tallViewBox = tall.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
   assert.ok((tallViewBox?.[2] ?? 0) > (baselineViewBox?.[2] ?? Infinity));
   assert.ok((tallViewBox?.[3] ?? 0) > (baselineViewBox?.[3] ?? Infinity));
+});
+
+test("all rhombus states render four edges with first-two fill colors", () => {
+  for (const tileType of RHOMBUS_SYSTEM.tileTypes) {
+    for (const rotation of RHOMBUS_SYSTEM.rotations) {
+      const tile = RHOMBUS_SYSTEM.orientedTile(tileType, rotation);
+      const svg = renderBoardSvg({
+        shape: "rhombus",
+        rhombusAngleDegrees: 68,
+        width: 1,
+        height: 1,
+        cells: [{ tileType, rotation }],
+      });
+      assert.equal(fillCount(svg), 1);
+      assert.equal(useCount(svg), 4);
+      tile.edges.forEach((edge, direction) => {
+        assert.match(svg, new RegExp(`data-edge="${direction}" data-color="${edge.color}" data-sign="${edge.sign}"`));
+      });
+      assert.match(svg, new RegExp(`fill="#${colors[tileType]}"`));
+    }
+  }
+});
+
+test("rhombus neighbors share one outline across acute and obtuse layouts", () => {
+  for (const angle of [32.5, 90, 137]) {
+    const svg = renderBoardSvg({
+      shape: "rhombus",
+      rhombusAngleDegrees: angle,
+      width: 2,
+      height: 1,
+      cells: [{ tileType: 0, rotation: 0 }, { tileType: 1, rotation: 1 }],
+    });
+    assert.equal(fillCount(svg), 2);
+    assert.equal(useCount(svg), 7);
+    assert.match(svg, /data-cell-index="0" data-edge="1"/);
+    assert.doesNotMatch(svg, /data-cell-index="1" data-edge="3"/);
+    const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+    assert.ok(viewBox?.every(Number.isFinite));
+  }
+});
+
+test("rhombus angle and custom paths change finite view-box geometry", () => {
+  const board = (angle: number): Board => ({
+    shape: "rhombus",
+    rhombusAngleDegrees: angle,
+    width: 2,
+    height: 2,
+    cells: [
+      { tileType: 0, rotation: 0 }, { tileType: 1, rotation: 1 },
+      { tileType: 1, rotation: 1 }, { tileType: 0, rotation: 0 },
+    ],
+  });
+  const acute = renderBoardSvg(board(40), { pathData: "M 0 0 L 1 0" });
+  const obtuse = renderBoardSvg(board(130), { pathData: "M 0 0 L 1 0" });
+  const tall = renderBoardSvg(board(40), { pathData: "M 0 0 C .25 -3 .75 -3 1 0" });
+  const values = (svg: string): number[] => svg.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number) ?? [];
+  assert.notDeepEqual(values(acute), values(obtuse));
+  assert.ok(values(tall)[3] as number > (values(acute)[3] as number));
+  assert.ok(values(tall).every(Number.isFinite));
+  assert.throws(
+    () => renderBoardSvg({ ...board(40), rhombusAngleDegrees: 180 }),
+    /strictly between 0 and 180/,
+  );
 });

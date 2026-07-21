@@ -1,6 +1,6 @@
 import type { BoundarySign, EdgeColor } from "../model/edge.js";
 import type { Direction } from "../model/hex-grid.js";
-import type { TileShape } from "../model/shape.js";
+import { resolveRhombusAngleDegrees, type TileShape } from "../model/shape.js";
 import type { SquareDirection } from "../model/square-grid.js";
 import { nativePathLength, p0, p1, type OpenPath } from "./path.js";
 
@@ -116,6 +116,40 @@ export function squareVertices(sideLength = nativePathLength): readonly Point[] 
   ];
 }
 
+function rhombusVectors(angleDegrees: number, sideLength: number): {
+  readonly u: Point;
+  readonly v: Point;
+} {
+  const angle = resolveRhombusAngleDegrees(angleDegrees) * Math.PI / 180;
+  return {
+    u: { x: sideLength, y: 0 },
+    v: { x: sideLength * Math.cos(angle), y: sideLength * Math.sin(angle) },
+  };
+}
+
+export function rhombusCellCenter(
+  q: number,
+  r: number,
+  angleDegrees = resolveRhombusAngleDegrees(undefined),
+  sideLength = nativePathLength,
+): Point {
+  const { u, v } = rhombusVectors(angleDegrees, sideLength);
+  return { x: q * u.x + r * v.x, y: q * u.y + r * v.y };
+}
+
+export function rhombusVertices(
+  angleDegrees = resolveRhombusAngleDegrees(undefined),
+  sideLength = nativePathLength,
+): readonly Point[] {
+  const { u, v } = rhombusVectors(angleDegrees, sideLength);
+  return [
+    { x: -(u.x + v.x) / 2, y: -(u.y + v.y) / 2 },
+    { x: (u.x - v.x) / 2, y: (u.y - v.y) / 2 },
+    { x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 },
+    { x: (-u.x + v.x) / 2, y: (-u.y + v.y) / 2 },
+  ];
+}
+
 function endpointsFromVertices(
   vertices: readonly Point[],
   center: Point,
@@ -148,6 +182,15 @@ export function squareEdgeEndpoints(
   return endpointsFromVertices(squareVertices(sideLength), center, direction);
 }
 
+export function rhombusEdgeEndpoints(
+  center: Point,
+  direction: SquareDirection,
+  angleDegrees = resolveRhombusAngleDegrees(undefined),
+  sideLength = nativePathLength,
+): readonly [Point, Point] {
+  return endpointsFromVertices(rhombusVertices(angleDegrees, sideLength), center, direction);
+}
+
 export const HEX_RENDER_LAYOUT: RenderLayout = Object.freeze<RenderLayout>({
   shape: "hex",
   cellCenter,
@@ -166,8 +209,32 @@ export const SQUARE_RENDER_LAYOUT: RenderLayout = Object.freeze<RenderLayout>({
   },
 });
 
-export function renderLayout(shape: TileShape): RenderLayout {
-  return shape === "square" ? SQUARE_RENDER_LAYOUT : HEX_RENDER_LAYOUT;
+export function rhombusRenderLayout(angleDegrees?: number): RenderLayout {
+  const resolvedAngle = resolveRhombusAngleDegrees(angleDegrees);
+  return Object.freeze<RenderLayout>({
+    shape: "rhombus",
+    cellCenter(q, r, sideLength) {
+      return rhombusCellCenter(q, r, resolvedAngle, sideLength);
+    },
+    vertices(sideLength) {
+      return rhombusVertices(resolvedAngle, sideLength);
+    },
+    edgeEndpoints(center, direction, sideLength) {
+      return rhombusEdgeEndpoints(
+        center,
+        direction as SquareDirection,
+        resolvedAngle,
+        sideLength,
+      );
+    },
+  });
+}
+
+export function renderLayout(shape: TileShape, rhombusAngleDegrees?: number): RenderLayout {
+  if (shape === "square") {
+    return SQUARE_RENDER_LAYOUT;
+  }
+  return shape === "rhombus" ? rhombusRenderLayout(rhombusAngleDegrees) : HEX_RENDER_LAYOUT;
 }
 
 function baselineToEdge(sourceStart: Point, sourceEnd: Point, start: Point, end: Point): Matrix {

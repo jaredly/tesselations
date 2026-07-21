@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   HEX_VERTICES,
+  DEFAULT_RHOMBUS_ANGLE_DEGREES,
   SQUARE_PREVIEW_SYSTEM,
   SQUARE_VERTICES,
   POINT_A,
@@ -26,6 +27,10 @@ import {
   pathControlPoints,
   previewViewBox,
   previewSystem,
+  resolveRhombusAngleDegrees,
+  rhombusEditorGuidePath,
+  rhombusPreviewSystem,
+  rhombusVertices,
   reflectPathAcrossBaseline,
   reshapeSegment,
   segmentFromNodes,
@@ -51,6 +56,11 @@ const EXPECTED_SQUARE_EDGES = [
   ["red:1", "red:-1", "blue:1", "blue:-1"],
   ["red:-1", "red:1", "blue:-1", "blue:1"],
   ["red:1", "red:1", "blue:-1", "blue:-1"],
+];
+
+const EXPECTED_RHOMBUS_EDGES = [
+  ["red:1", "red:-1", "blue:1", "blue:-1"],
+  ["red:-1", "red:1", "blue:-1", "blue:1"],
 ];
 
 function expectPoint(actual, expected) {
@@ -87,7 +97,37 @@ describe("tile labels", () => {
     }
     expect(() => tileEdges(4, SQUARE_PREVIEW_SYSTEM)).toThrow(/0 through 3/);
     expect(previewSystem("square")).toBe(SQUARE_PREVIEW_SYSTEM);
-    expect(() => previewSystem("triangle")).toThrow(/hex.*square/);
+    expect(() => previewSystem("triangle")).toThrow(/hex.*square.*rhombus/);
+  });
+
+  test("rhombus previews use the production catalog at arbitrary angles", () => {
+    expect(resolveRhombusAngleDegrees()).toBe(DEFAULT_RHOMBUS_ANGLE_DEGREES);
+    expect(resolveRhombusAngleDegrees(72.5)).toBe(72.5);
+    for (const invalid of [0, 180, -1, 181, NaN, Infinity, "60"]) {
+      expect(() => resolveRhombusAngleDegrees(invalid)).toThrow(/strictly between/);
+    }
+    for (const angle of [25, 60, 90, 132.5]) {
+      const system = rhombusPreviewSystem(angle);
+      expect(system.angleDegrees).toBe(angle);
+      expect(system.vertices).toEqual(rhombusVertices(angle));
+      for (let tileType = 0; tileType < 2; tileType += 1) {
+        expect(tileEdges(tileType, system).map(
+          ({ color, sign }) => `${color}:${sign}`,
+        )).toEqual(EXPECTED_RHOMBUS_EDGES[tileType]);
+      }
+    }
+    expect(() => tileEdges(2, previewSystem("rhombus"))).toThrow(/0 through 1/);
+  });
+
+  test("rhombus editor guides remain finite and visible for acute and obtuse angles", () => {
+    expect(rhombusEditorGuidePath(90)).toBe("M 40 210 L 160 90 L 280 210 L 160 330 Z");
+    expect(rhombusEditorGuidePath(40)).toBe(rhombusEditorGuidePath(140));
+    for (const angle of [1, 60, 90, 179]) {
+      const values = rhombusEditorGuidePath(angle).match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      expect(values.every(Number.isFinite)).toBe(true);
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...values)).toBeLessThanOrEqual(420);
+    }
   });
 });
 
@@ -454,5 +494,25 @@ describe("baseline and preview transforms", () => {
     expect(tallBox.every(Number.isFinite)).toBe(true);
     expect(tallBox[2]).toBeGreaterThan(baselineBox[2]);
     expect(tallBox[3]).toBeGreaterThan(baselineBox[3]);
+  });
+
+  test("rhombus preview bounds follow angle and contain tall custom paths", () => {
+    const baseline = normalizeEditorPath(buildCompletedPath([]));
+    const tall = normalizeEditorPath(buildCompletedPath([
+      POINT_A,
+      { x: 160, y: -300 },
+      POINT_B,
+    ]));
+    const acute = previewViewBox(baseline, { system: rhombusPreviewSystem(35) })
+      .split(" ").map(Number);
+    const obtuse = previewViewBox(baseline, { system: rhombusPreviewSystem(125) })
+      .split(" ").map(Number);
+    const tallBox = previewViewBox(tall, { system: rhombusPreviewSystem(35) })
+      .split(" ").map(Number);
+    expect(acute.every(Number.isFinite)).toBe(true);
+    expect(obtuse.every(Number.isFinite)).toBe(true);
+    expect(obtuse).not.toEqual(acute);
+    expect(tallBox[2]).toBeGreaterThan(acute[2]);
+    expect(tallBox[3]).toBeGreaterThan(acute[3]);
   });
 });

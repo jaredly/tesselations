@@ -128,3 +128,33 @@ test("square candidate scoring is normalized and deterministic", () => {
   assert.equal(first.metrics?.tileTypeCounts.length, 4);
   assert.equal(first.metrics?.rotationCounts.length, 4);
 });
+
+test("rhombus metrics and tied candidate scoring are finite and deterministic", () => {
+  const generated = generateBoard({
+    shape: "rhombus",
+    rhombusAngleDegrees: 67.5,
+    width: 3,
+    height: 3,
+    seed: "rhombus-metrics",
+  });
+  const metrics = calculateVarietyMetrics(generated.board as Board, [1, 1]);
+  assert.deepEqual([...metrics.tileTypeCounts].sort((a, b) => a - b), [4, 5]);
+  assert.deepEqual([...metrics.rotationCounts].sort((a, b) => a - b), [4, 5]);
+  assert.equal(metrics.equalTileNeighborPairs, 0);
+  assert.equal(metrics.maximumAxisRun, 1);
+  assert.ok(Object.values(metrics.normalized).every(Number.isFinite));
+
+  const options = {
+    shape: "rhombus",
+    rhombusAngleDegrees: 67.5,
+    width: 3,
+    height: 3,
+    seed: "rhombus-pool",
+    candidateCount: 4,
+  } as const;
+  const first = generateVariedBoard(options);
+  const second = generateVariedBoard(options);
+  assert.deepEqual(first.board, second.board);
+  assert.equal(first.score, second.score);
+  assert.equal(first.solvedCandidateCount, 4);
+});

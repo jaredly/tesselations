@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   HEX_SYSTEM,
+  RHOMBUS_SYSTEM,
   SQUARE_DIRECTIONS,
   SQUARE_SYSTEM,
   boardDocument,
@@ -12,6 +13,7 @@ import {
   generateBoard,
   isPlacementForShape,
   parseBoard,
+  resolveRhombusAngleDegrees,
   resolveShape,
   squareNeighborIndex,
   squareOpposite,
@@ -31,7 +33,16 @@ test("shape resolution defaults to hex and rejects unknown values", () => {
   assert.equal(resolveShape(undefined), "hex");
   assert.equal(resolveShape("hex"), "hex");
   assert.equal(resolveShape("square"), "square");
-  assert.throws(() => resolveShape("triangle"), /hex.*square/);
+  assert.equal(resolveShape("rhombus"), "rhombus");
+  assert.throws(() => resolveShape("triangle"), /hex.*square.*rhombus/);
+});
+
+test("rhombus angle resolution defaults and rejects degenerate values", () => {
+  assert.equal(resolveRhombusAngleDegrees(undefined), 60);
+  assert.equal(resolveRhombusAngleDegrees(37.5), 37.5);
+  for (const value of [0, 180, -1, 181, Number.NaN, Number.POSITIVE_INFINITY, "60"]) {
+    assert.throws(() => resolveRhombusAngleDegrees(value), /strictly between 0 and 180/);
+  }
 });
 
 test("square topology uses clockwise reciprocal directions", () => {
@@ -70,11 +81,57 @@ test("square catalog contains four types and sixteen oriented states", () => {
   assert.equal(HEX_SYSTEM.orientedTiles.length, 48);
 });
 
+test("rhombus catalog uses two complementary types and half-turn rotations", () => {
+  assert.equal(RHOMBUS_SYSTEM.stateCount, 4);
+  assert.deepEqual(RHOMBUS_SYSTEM.tileTypes, [0, 1]);
+  assert.deepEqual(RHOMBUS_SYSTEM.rotations, [0, 1]);
+  assert.equal(RHOMBUS_SYSTEM.rotationEdgeOffset(0), 0);
+  assert.equal(RHOMBUS_SYSTEM.rotationEdgeOffset(1), 2);
+  assert.deepEqual(
+    RHOMBUS_SYSTEM.orientedTile(0, 0).edges.map((edge) => `${edge.color}:${edge.sign}`),
+    ["red:1", "red:-1", "blue:1", "blue:-1"],
+  );
+  assert.deepEqual(
+    RHOMBUS_SYSTEM.orientedTile(1, 0).edges.map((edge) => `${edge.color}:${edge.sign}`),
+    ["red:-1", "red:1", "blue:-1", "blue:1"],
+  );
+  assert.deepEqual(
+    RHOMBUS_SYSTEM.orientedTile(0, 1).edges,
+    [
+      { color: "blue", sign: 1 },
+      { color: "blue", sign: -1 },
+      { color: "red", sign: 1 },
+      { color: "red", sign: -1 },
+    ],
+  );
+  for (const tileType of RHOMBUS_SYSTEM.tileTypes) {
+    for (const rotation of RHOMBUS_SYSTEM.rotations) {
+      assert.equal(
+        RHOMBUS_SYSTEM.orientedTile(tileType, rotation).stateId,
+        tileType * 2 + rotation,
+      );
+    }
+  }
+});
+
+test("each rhombus state has one complementary neighbor in every direction", () => {
+  const compatible = compatibilityForSystem(RHOMBUS_SYSTEM);
+  for (const source of RHOMBUS_SYSTEM.orientedTiles) {
+    const expectedNeighbor = RHOMBUS_SYSTEM.stateId(1 - source.tileType, 1 - source.rotation);
+    for (const direction of RHOMBUS_SYSTEM.directions) {
+      assert.equal(compatible[direction]?.[source.stateId], stateMask(expectedNeighbor));
+    }
+  }
+});
+
 test("placement validation uses the selected shape ranges", () => {
   assert.equal(isPlacementForShape({ tileType: 3, rotation: 3 }, "square"), true);
   assert.equal(isPlacementForShape({ tileType: 4, rotation: 0 }, "square"), false);
   assert.equal(isPlacementForShape({ tileType: 0, rotation: 4 }, "square"), false);
   assert.equal(isPlacementForShape({ tileType: 7, rotation: 5 }, "hex"), true);
+  assert.equal(isPlacementForShape({ tileType: 1, rotation: 1 }, "rhombus"), true);
+  assert.equal(isPlacementForShape({ tileType: 2, rotation: 0 }, "rhombus"), false);
+  assert.equal(isPlacementForShape({ tileType: 0, rotation: 2 }, "rhombus"), false);
 });
 
 test("board documents normalize and serialize shape explicitly", () => {
@@ -91,6 +148,21 @@ test("board documents normalize and serialize shape explicitly", () => {
   const square: Board = { shape: "square", width: 1, height: 1, cells: [null] };
   assert.equal(boardDocument(square).shape, "square");
   assert.equal(parseBoard(boardDocument(square)).shape, "square");
+
+  const rhombus: Board = { shape: "rhombus", width: 1, height: 1, cells: [null] };
+  assert.deepEqual(boardDocument(rhombus), {
+    schemaVersion: 1,
+    shape: "rhombus",
+    rhombusAngleDegrees: 60,
+    width: 1,
+    height: 1,
+    cells: [null],
+  });
+  assert.equal(parseBoard({ ...boardDocument(rhombus), rhombusAngleDegrees: 72.5 }).rhombusAngleDegrees, 72.5);
+  assert.throws(
+    () => parseBoard({ ...boardDocument(square), rhombusAngleDegrees: 60 }),
+    /only valid for rhombus/,
+  );
   assert.throws(
     () => parseBoard({ shape: "triangle", width: 1, height: 1, cells: [null] }),
     /hex.*square/,
@@ -131,6 +203,118 @@ test("square generation is deterministic and independently valid", () => {
   assert.equal(square.board?.shape, "square");
   assert.equal(validateBoard(hex.board as Board, { requireComplete: true }).valid, true);
   assert.equal(validateBoard(square.board as Board, { requireComplete: true }).valid, true);
+});
+
+test("rhombus generation emits a valid forced checkerboard with explicit angle", () => {
+  const options = {
+    shape: "rhombus",
+    rhombusAngleDegrees: 73.5,
+    width: 5,
+    height: 4,
+    seed: "rhombus-repeatable",
+  } as const;
+  const first = generateBoard(options);
+  const second = generateBoard(options);
+  assert.equal(first.status, "solved");
+  assert.deepEqual(first.board, second.board);
+  assert.equal(first.board?.shape, "rhombus");
+  assert.equal(first.board?.rhombusAngleDegrees, 73.5);
+  assert.equal(validateBoard(first.board as Board, { requireComplete: true }).valid, true);
+
+  const board = first.board as Board;
+  for (let index = 0; index < board.cells.length; index += 1) {
+    const placement = board.cells[index];
+    assert.notEqual(placement, null);
+    for (const direction of RHOMBUS_SYSTEM.forwardDirections) {
+      const neighbor = RHOMBUS_SYSTEM.neighborIndex(board.width, board.height, index, direction);
+      if (neighbor === null) {
+        continue;
+      }
+      assert.equal(board.cells[neighbor]?.tileType, 1 - (placement?.tileType ?? -1));
+      assert.equal(board.cells[neighbor]?.rotation, 1 - (placement?.rotation ?? -1));
+    }
+  }
+});
+
+test("connected rhombus boards enumerate four global checkerboards", () => {
+  const boards: Board[] = [];
+  const summary = enumerateBoards({
+    shape: "rhombus",
+    rhombusAngleDegrees: 41,
+    width: 3,
+    height: 2,
+    seed: "rhombus-all",
+  }, (board) => {
+    boards.push(board);
+  });
+  assert.equal(summary.status, "complete");
+  assert.equal(summary.solutionCount, 4);
+  assert.equal(new Set(boards.map((board) => JSON.stringify(board.cells))).size, 4);
+  assert.ok(boards.every((board) => (
+    board.rhombusAngleDegrees === 41
+    && validateBoard(board, { requireComplete: true }).valid
+  )));
+});
+
+test("rhombus constraints and partial boards enforce catalog and angle", () => {
+  const constrained = generateBoard({
+    shape: "rhombus",
+    rhombusAngleDegrees: 80,
+    width: 2,
+    height: 2,
+    allowedTileTypes: [0, 1],
+    allowedRotations: [0, 1],
+    fixed: new Map([[0, { tileType: 0, rotation: 0 }]]),
+    tileCountBounds: { 0: { min: 2, max: 2 }, 1: { min: 2, max: 2 } },
+  });
+  assert.equal(constrained.status, "solved");
+  assert.deepEqual(constrained.board?.cells[0], { tileType: 0, rotation: 0 });
+  assert.throws(
+    () => generateBoard({ shape: "rhombus", width: 1, height: 1, allowedTileTypes: [2] }),
+    /invalid tile type/,
+  );
+  assert.throws(
+    () => generateBoard({ shape: "rhombus", width: 1, height: 1, allowedRotations: [2] }),
+    /invalid rotation/,
+  );
+  assert.throws(
+    () => generateBoard({
+      shape: "rhombus",
+      rhombusAngleDegrees: 80,
+      width: 1,
+      height: 1,
+      partialBoard: {
+        shape: "rhombus",
+        rhombusAngleDegrees: 81,
+        width: 1,
+        height: 1,
+        cells: [null],
+      },
+    }),
+    /angle must match/,
+  );
+});
+
+test("rhombus validation rejects geometry and localized checkerboard mismatches", () => {
+  const malformedAngle = validateBoard({
+    shape: "rhombus",
+    rhombusAngleDegrees: 180,
+    width: 1,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }],
+  });
+  assert.equal(malformedAngle.valid, false);
+  assert.equal(malformedAngle.issues[0]?.kind, "invalid-geometry");
+
+  const mismatch = validateBoard({
+    shape: "rhombus",
+    rhombusAngleDegrees: 60,
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, { tileType: 1, rotation: 0 }],
+  }, { requireComplete: true });
+  assert.equal(mismatch.valid, false);
+  assert.ok(mismatch.issues.some((issue) => issue.kind === "edge-mismatch" && issue.direction === 1));
 });
 
 test("one square cell enumerates all sixteen oriented states", () => {

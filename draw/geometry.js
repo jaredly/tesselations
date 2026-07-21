@@ -3,6 +3,7 @@ export const POINT_A = Object.freeze({ x: 40, y: 210 });
 export const POINT_B = Object.freeze({ x: 280, y: 210 });
 export const SAMPLE_DISTANCE = 2;
 export const SNAP_RADIUS = 8;
+export const DEFAULT_RHOMBUS_ANGLE_DEGREES = 60;
 
 const SQRT_3 = Math.sqrt(3);
 const CURVE_DRAG_MIN_WEIGHT = 1e-5;
@@ -21,6 +22,46 @@ export const SQUARE_VERTICES = Object.freeze([
   Object.freeze({ x: 0.5, y: 0.5 }),
   Object.freeze({ x: -0.5, y: 0.5 }),
 ]);
+
+export function resolveRhombusAngleDegrees(value = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value >= 180) {
+    throw new RangeError("rhombus angle must be a finite number strictly between 0 and 180 degrees");
+  }
+  return value;
+}
+
+export function rhombusVertices(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
+  const angle = resolveRhombusAngleDegrees(angleDegrees) * Math.PI / 180;
+  const u = { x: 1, y: 0 };
+  const v = { x: Math.cos(angle), y: Math.sin(angle) };
+  return Object.freeze([
+    Object.freeze({ x: -(u.x + v.x) / 2, y: -(u.y + v.y) / 2 }),
+    Object.freeze({ x: (u.x - v.x) / 2, y: (u.y - v.y) / 2 }),
+    Object.freeze({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 }),
+    Object.freeze({ x: (-u.x + v.x) / 2, y: (-u.y + v.y) / 2 }),
+  ]);
+}
+
+export function rhombusEditorGuidePath(
+  angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES,
+  pointA = POINT_A,
+  pointB = POINT_B,
+) {
+  if (!isFinitePoint(pointA) || !isFinitePoint(pointB) || pointsEqual(pointA, pointB)) {
+    throw new TypeError("guide endpoints must be distinct finite points");
+  }
+  const acuteAngle = Math.min(
+    resolveRhombusAngleDegrees(angleDegrees),
+    180 - resolveRhombusAngleDegrees(angleDegrees),
+  );
+  const center = midpoint(pointA, pointB);
+  const halfDiagonal = Math.hypot(pointB.x - pointA.x, pointB.y - pointA.y) / 2;
+  const halfOtherDiagonal = halfDiagonal * Math.tan(acuteAngle * Math.PI / 360);
+  const dx = (pointB.x - pointA.x) / (2 * halfDiagonal);
+  const dy = (pointB.y - pointA.y) / (2 * halfDiagonal);
+  const perpendicular = { x: -dy * halfOtherDiagonal, y: dx * halfOtherDiagonal };
+  return `M ${formatNumber(pointA.x)} ${formatNumber(pointA.y)} L ${formatNumber(center.x - perpendicular.x)} ${formatNumber(center.y - perpendicular.y)} L ${formatNumber(pointB.x)} ${formatNumber(pointB.y)} L ${formatNumber(center.x + perpendicular.x)} ${formatNumber(center.y + perpendicular.y)} Z`;
+}
 
 export function isFinitePoint(point) {
   return point !== null
@@ -333,6 +374,19 @@ function squareTileEdges(tileType) {
   ];
 }
 
+function rhombusTileEdges(tileType) {
+  if (!Number.isInteger(tileType) || tileType < 0 || tileType > 1) {
+    throw new RangeError("tileType must be an integer from 0 through 1");
+  }
+  const sign = tileType === 0 ? 1 : -1;
+  return [
+    { color: "red", sign },
+    { color: "red", sign: -sign },
+    { color: "blue", sign },
+    { color: "blue", sign: -sign },
+  ];
+}
+
 export const HEX_PREVIEW_SYSTEM = Object.freeze({
   shape: "hex",
   vertices: HEX_VERTICES,
@@ -349,14 +403,29 @@ export const SQUARE_PREVIEW_SYSTEM = Object.freeze({
   tileEdges: squareTileEdges,
 });
 
-export function previewSystem(shape = "hex") {
+export function rhombusPreviewSystem(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
+  const resolvedAngle = resolveRhombusAngleDegrees(angleDegrees);
+  return Object.freeze({
+    shape: "rhombus",
+    angleDegrees: resolvedAngle,
+    vertices: rhombusVertices(resolvedAngle),
+    typeCount: 2,
+    minimumHalfExtent: 0.58,
+    tileEdges: rhombusTileEdges,
+  });
+}
+
+export function previewSystem(shape = "hex", rhombusAngleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
   if (shape === "hex") {
     return HEX_PREVIEW_SYSTEM;
   }
   if (shape === "square") {
     return SQUARE_PREVIEW_SYSTEM;
   }
-  throw new RangeError('shape must be "hex" or "square"');
+  if (shape === "rhombus") {
+    return rhombusPreviewSystem(rhombusAngleDegrees);
+  }
+  throw new RangeError('shape must be "hex", "square", or "rhombus"');
 }
 
 export function tileEdges(tileType, system = HEX_PREVIEW_SYSTEM) {

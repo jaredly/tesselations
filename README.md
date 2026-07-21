@@ -1,7 +1,7 @@
 # Tessera
 
-TypeScript tools for validating, generating, and enumerating Tessera hex- and
-square-tile boards.
+TypeScript tools for validating, generating, and enumerating Tessera hex,
+square, and rhombus tile boards.
 
 ## Rules
 
@@ -10,6 +10,13 @@ edges. Each of their eight three-bit tile types may be rotated in 60-degree
 steps. Square boards are orthogonal `width * height` grids with four two-bit
 tile types and 90-degree rotations. Adjacent edges match when their colors
 agree and their arrows point in the same physical direction.
+
+Rhombus boards are translation grids with a configurable interior angle. They
+use two complementary tile types and two rotations: `0` means 0 degrees and `1`
+means 180 degrees. Every adjacency forces the complementary type and rotation,
+so a connected board is a checkerboard after its first cell is chosen. The
+stored edge arrays in `[AB, BC, CD, DA]` order are `[red +, red -, blue +,
+blue -]` and its arrow complement.
 
 Reflections are not represented as additional states because they are redundant
 with the complete catalogs modulo tile type and rotation.
@@ -35,6 +42,13 @@ Generate a square board:
 
 ```sh
 npm run tessera -- generate --shape square --width 12 --height 8 --seed example
+```
+
+Generate a 72.5-degree rhombus board:
+
+```sh
+npm run tessera -- generate --shape rhombus --rhombus-angle 72.5 \
+  --width 12 --height 8 --seed example
 ```
 
 Generate several candidates and return the highest-scoring one:
@@ -76,11 +90,14 @@ npm run tessera -- enumerate --width 2 --height 2 --max-solutions 100 --seed exa
 
 Generation accepts `--config options.json`. Explicit CLI dimensions, seed,
 timeout, partial-board, and shape flags override the corresponding config
-values. Shape is `hex` or `square` and defaults to `hex`.
+values. Shape is `hex`, `square`, or `rhombus` and defaults to `hex`. Explicit
+`--rhombus-angle` overrides config `rhombusAngleDegrees`; the rhombus default is
+60 degrees. Angles must be finite and strictly between 0 and 180 degrees.
 
 Board documents include a `shape` field. For backward compatibility, input
 documents without `shape` are interpreted as hex boards; newly emitted
-documents always include the resolved shape.
+documents always include the resolved shape. Rhombus documents also include
+their resolved `rhombusAngleDegrees`; the field is invalid for other shapes.
 
 ## Library
 
@@ -92,12 +109,13 @@ import {
 } from "tessera";
 
 const result = generateBoard({
-  shape: "square",
+  shape: "rhombus",
+  rhombusAngleDegrees: 72.5,
   width: 12,
   height: 8,
   seed: "example",
   partialBoard,
-  tileWeights: { 0: 2, 3: 2 },
+  tileWeights: { 0: 2, 1: 2 },
   tileCountBounds: {
     0: { min: 4, max: 20 },
   },
@@ -136,7 +154,9 @@ dimensions.
 
 Omitting `shape` in library generation options or a board object retains the
 legacy hex behavior. Square placements use tile types `0..3` and rotations
-`0..3`; hex placements use tile types `0..7` and rotations `0..5`.
+`0..3`; rhombus placements use types `0..1` and rotations `0..1`; hex
+placements use tile types `0..7` and rotations `0..5`. A 90-degree rhombus
+keeps rhombus catalog rules; choose `shape: "square"` for quarter turns.
 
 Custom renderer path data accepts one continuous open SVG subpath made from
 absolute or relative `M`, `L`, `Q`, and `C` commands. Its distinct endpoints
@@ -157,10 +177,10 @@ the selected board with `generateBoard`.
 
 ## Solver behavior
 
-The dependency-free CSP engine uses bigint domains (48 hex states or 16 square
-states), precomputed compatibility, arc consistency, minimum-remaining-values
-search, and deterministic random restarts. Every emitted solution is checked by
-the independent validator.
+The dependency-free CSP engine uses bigint domains (48 hex states, 16 square
+states, or 4 rhombus states), precomputed compatibility, arc consistency,
+minimum-remaining-values search, and deterministic random restarts. Every
+emitted solution is checked by the independent validator.
 
 The synchronous API can detect an already-aborted `AbortSignal` and checks the
 signal throughout search. To deliver a new abort while a solve is running, call

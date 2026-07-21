@@ -16,6 +16,7 @@ body {
 }
 
 button,
+input,
 textarea {
   font: inherit;
 }
@@ -49,7 +50,9 @@ button {
 .toolbar-controls,
 .toolbar-actions,
 .mode-control,
-.editor-heading-controls {
+.editor-heading-controls,
+.preview-heading-controls,
+.angle-control {
   display: flex;
   align-items: center;
 }
@@ -62,6 +65,38 @@ button {
 .toolbar-controls {
   justify-content: flex-end;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.preview-heading-controls,
+.angle-control {
+  min-width: 0;
+  gap: 8px;
+}
+
+.angle-control label {
+  color: #4d555b;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.angle-control[hidden] {
+  display: none;
+}
+
+.angle-control input[type="range"] {
+  width: 110px;
+  accent-color: #24684f;
+}
+
+.angle-number {
+  width: 62px;
+  min-height: 30px;
+  border: 1px solid #b7bec4;
+  border-radius: 5px;
+  padding: 0 6px;
+  color: #202428;
+  font-variant-numeric: tabular-nums;
 }
 
 .mode-control {
@@ -187,6 +222,7 @@ button:hover {
 
 button:focus-visible,
 textarea:focus-visible,
+input:focus-visible,
 .path-editor:focus-visible,
 .mode-button:focus-visible {
   outline: 3px solid #e0a62b;
@@ -488,6 +524,20 @@ textarea:focus-visible,
 
   .editor-region .section-heading {
     align-items: flex-start;
+  }
+
+  .preview-region .section-heading,
+  .preview-heading-controls {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .preview-heading-controls {
+    justify-content: flex-end;
+  }
+
+  .angle-control input[type="range"] {
+    width: min(32vw, 110px);
   }
 
   .editor-heading-controls {

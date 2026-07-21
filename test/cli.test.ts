@@ -277,7 +277,8 @@ test("help documents SVG output for single-board commands", async () => {
   assert.doesNotMatch(result.stdout, /enumerate .*--svg/);
   assert.doesNotMatch(result.stdout, /enumerate .*--path/);
   assert.match(result.stdout, /--path and --blue-path require --svg/);
-  assert.match(result.stdout, /--shape <hex\|square>/);
+  assert.match(result.stdout, /--shape <hex\|square\|rhombus>/);
+  assert.match(result.stdout, /--rhombus-angle <degrees>/);
 });
 
 test("CLI defaults to hex and emits explicit resolved shape", async () => {
@@ -346,11 +347,11 @@ test("square enumeration emits square boards and shape errors are clear", async 
 
   const bare = await runCli(["generate", "--shape", "--width", "1", "--height", "1"]);
   assert.equal(bare.code, 1);
-  assert.match(bare.stderr, /--shape requires hex or square/);
+  assert.match(bare.stderr, /--shape requires hex, square, or rhombus/);
 
   const invalid = await runCli(["generate", "--shape", "triangle", "--width", "1", "--height", "1"]);
   assert.equal(invalid.code, 1);
-  assert.match(invalid.stderr, /Shape must be "hex" or "square"/);
+  assert.match(invalid.stderr, /Shape must be "hex", "square", or "rhombus"/);
 });
 
 test("validate reads square shape from JSON and legacy JSON remains hex", async () => {
@@ -374,6 +375,124 @@ test("validate reads square shape from JSON and legacy JSON remains hex", async 
     }), "utf8");
     const legacy = await runCli(["validate", legacyPath, "--require-complete"]);
     assert.equal(legacy.code, 0, legacy.stderr);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rhombus generation emits resolved angle, metrics, SVG, and custom paths", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const svgPath = join(directory, "rhombus.svg");
+    const pathPath = join(directory, "edge.path");
+    await writeFile(pathPath, "M 0 0 C .2 -.5 .8 -.5 1 0", "utf8");
+    const result = await runCli([
+      "generate", "--shape", "rhombus", "--rhombus-angle", "72.5",
+      "--width", "2", "--height", "1", "--seed", "rhombus-cli",
+      "--svg", svgPath, "--path", pathPath,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const json = JSON.parse(result.stdout) as {
+      settings: { shape: string; rhombusAngleDegrees: number };
+      board: { shape: string; rhombusAngleDegrees: number };
+      metrics: { tileTypeCounts: unknown[]; rotationCounts: unknown[] };
+    };
+    assert.deepEqual(json.settings, {
+      shape: "rhombus",
+      rhombusAngleDegrees: 72.5,
+      width: 2,
+      height: 1,
+    });
+    assert.equal(json.board.shape, "rhombus");
+    assert.equal(json.board.rhombusAngleDegrees, 72.5);
+    assert.equal(json.metrics.tileTypeCounts.length, 2);
+    assert.equal(json.metrics.rotationCounts.length, 2);
+    const svg = await readFile(svgPath, "utf8");
+    assert.equal(svg.match(/<use /g)?.length, 7);
+    assert.ok(!svg.includes(`d="${fundamentalPath}"`));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rhombus angle config precedence, defaults, and shape errors are explicit", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const configPath = join(directory, "rhombus-config.json");
+    await writeFile(configPath, JSON.stringify({
+      shape: "rhombus",
+      rhombusAngleDegrees: 81,
+      width: 1,
+      height: 1,
+      seed: "rhombus-config",
+    }), "utf8");
+    const configured = await runCli(["generate", "--config", configPath]);
+    assert.equal(configured.code, 0, configured.stderr);
+    assert.equal(
+      (JSON.parse(configured.stdout) as { board: { rhombusAngleDegrees: number } }).board.rhombusAngleDegrees,
+      81,
+    );
+
+    const overridden = await runCli([
+      "generate", "--config", configPath, "--rhombus-angle", "43.25",
+    ]);
+    assert.equal(overridden.code, 0, overridden.stderr);
+    assert.equal(
+      (JSON.parse(overridden.stdout) as { board: { rhombusAngleDegrees: number } }).board.rhombusAngleDegrees,
+      43.25,
+    );
+
+    const defaulted = await runCli([
+      "generate", "--shape", "rhombus", "--width", "1", "--height", "1",
+    ]);
+    assert.equal(defaulted.code, 0, defaulted.stderr);
+    assert.equal(
+      (JSON.parse(defaulted.stdout) as { board: { rhombusAngleDegrees: number } }).board.rhombusAngleDegrees,
+      60,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+
+  const bare = await runCli([
+    "generate", "--shape", "rhombus", "--rhombus-angle", "--width", "1", "--height", "1",
+  ]);
+  assert.equal(bare.code, 1);
+  assert.match(bare.stderr, /--rhombus-angle requires a number/);
+
+  const degenerate = await runCli([
+    "generate", "--shape", "rhombus", "--rhombus-angle", "180", "--width", "1", "--height", "1",
+  ]);
+  assert.equal(degenerate.code, 1);
+  assert.match(degenerate.stderr, /strictly between 0 and 180/);
+
+  const wrongShape = await runCli([
+    "generate", "--shape", "square", "--rhombus-angle", "60", "--width", "1", "--height", "1",
+  ]);
+  assert.equal(wrongShape.code, 1);
+  assert.match(wrongShape.stderr, /only valid for rhombus/);
+});
+
+test("rhombus enumeration and validation retain serialized geometry", async () => {
+  const enumerated = await runCli([
+    "enumerate", "--shape", "rhombus", "--rhombus-angle", "104",
+    "--width", "2", "--height", "2", "--seed", "rhombus-enumerate",
+  ]);
+  assert.equal(enumerated.code, 0, enumerated.stderr);
+  const lines = enumerated.stdout.trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+  assert.equal(lines.at(-1)?.["solutionCount"], 4);
+  assert.ok(lines.slice(0, -1).every((line) => (
+    (line["board"] as { shape: string; rhombusAngleDegrees: number }).shape === "rhombus"
+    && (line["board"] as { rhombusAngleDegrees: number }).rhombusAngleDegrees === 104
+  )));
+
+  const directory = await temporaryDirectory();
+  try {
+    const boardPath = join(directory, "rhombus.json");
+    await writeFile(boardPath, JSON.stringify((lines[0]?.["board"])), "utf8");
+    const validated = await runCli(["validate", boardPath, "--require-complete"]);
+    assert.equal(validated.code, 0, validated.stderr);
+    assert.equal((JSON.parse(validated.stdout) as { valid: boolean }).valid, true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
