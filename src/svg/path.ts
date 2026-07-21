@@ -305,6 +305,82 @@ export function openPathBounds(path: OpenPath): PathBounds {
   };
 }
 
+function cubicCoordinate(
+  start: number,
+  control1: number,
+  control2: number,
+  end: number,
+  t: number,
+): number {
+  const remaining = 1 - t;
+  return remaining * remaining * remaining * start
+    + 3 * remaining * remaining * t * control1
+    + 3 * remaining * t * t * control2
+    + t * t * t * end;
+}
+
+function cubicExtrema(
+  start: number,
+  control1: number,
+  control2: number,
+  end: number,
+): readonly number[] {
+  const a = -start + 3 * control1 - 3 * control2 + end;
+  const b = 3 * start - 6 * control1 + 3 * control2;
+  const c = -3 * start + 3 * control1;
+  const quadratic = 3 * a;
+  const linear = 2 * b;
+  const epsilon = 1e-12;
+  if (Math.abs(quadratic) <= epsilon) {
+    if (Math.abs(linear) <= epsilon) {
+      return [];
+    }
+    const root = -c / linear;
+    return root > 0 && root < 1 ? [root] : [];
+  }
+  const discriminant = linear * linear - 4 * quadratic * c;
+  if (discriminant < 0) {
+    return [];
+  }
+  const root = Math.sqrt(Math.max(0, discriminant));
+  const first = (-linear - root) / (2 * quadratic);
+  const second = (-linear + root) / (2 * quadratic);
+  return [first, second].filter((value, index, values) => (
+    value > 0 && value < 1 && (index === 0 || Math.abs(value - (values[0] ?? value)) > epsilon)
+  ));
+}
+
+export function tightOpenPathBounds(path: OpenPath): PathBounds {
+  let minX = path.start.x;
+  let minY = path.start.y;
+  let maxX = path.start.x;
+  let maxY = path.start.y;
+  let start = path.start;
+  const include = (x: number, y: number): void => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+  for (const command of path.commands) {
+    include(command.end.x, command.end.y);
+    if (command.kind === "cubic") {
+      const parameters = new Set([
+        ...cubicExtrema(start.x, command.control1.x, command.control2.x, command.end.x),
+        ...cubicExtrema(start.y, command.control1.y, command.control2.y, command.end.y),
+      ]);
+      for (const parameter of parameters) {
+        include(
+          cubicCoordinate(start.x, command.control1.x, command.control2.x, command.end.x, parameter),
+          cubicCoordinate(start.y, command.control1.y, command.control2.y, command.end.y, parameter),
+        );
+      }
+    }
+    start = command.end;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 export function reverseOpenPath(path: OpenPath): OpenPath {
   const segments: { readonly start: PathPoint; readonly command: PathCommand }[] = [];
   let start = path.start;

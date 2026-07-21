@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  DIRECTIONS,
-  ORIENTED_TILES,
-  ROTATIONS,
-  TILE_TYPES,
-  edgesMatch,
-  coordinates,
-  neighborIndex,
-  opposite,
-  orientedTile,
-  validateBoard,
-  type Board,
-  type Placement,
-} from "../src/index.js";
+import type { Board, Placement } from "../src/model/board.js";
+import { edgesMatch } from "../src/model/edge.js";
+import { DIRECTIONS, coordinates, neighborIndex, opposite } from "../src/model/hex-grid.js";
+import { ORIENTED_TILES, ROTATIONS, TILE_TYPES, orientedTile } from "../src/model/tile.js";
+import { validateBoard } from "../src/validate/validate-board.js";
 
 function motifBoard(width: number, height: number): Board {
   const motif: readonly (readonly Placement[])[] = [

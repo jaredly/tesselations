@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { enumerateBoards, generateBoard, validateBoard, type Board } from "../src/index.js";
+import type { Board } from "../src/model/board.js";
+import { enumerateBoards } from "../src/solver/enumerate.js";
+import { generateBoard } from "../src/solver/generate.js";
+import { validateBoard } from "../src/validate/validate-board.js";
 
 test("one cell has all 48 exact oriented solutions", () => {
   const boards: Board[] = [];

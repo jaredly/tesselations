@@ -7,27 +7,17 @@ import {
 import { boardTopology, type BoardTopology } from "../model/board-topology.js";
 import { tileSystem } from "../model/tile.js";
 import {
-  edgePathPlacementTransform,
-  edgePathTransform,
   renderLayout,
   transformBounds,
-  transformOpenPath,
   unionBounds,
   type Bounds,
   type Matrix,
   type RenderLayout,
 } from "./geometry.js";
+import { placeEdgePath, resolveEdgePaths } from "./edge-path.js";
 import { colors } from "./colors.js";
 import {
-  fundamentalOpenPath,
-  fundamentalPath,
-  fundamentalPathBounds,
-  normalizeOpenPath,
-  openPathBounds,
-  parseOpenPathData,
-  reverseOpenPath,
   serializeClosedPath,
-  serializeOpenPath,
   type OpenPath,
 } from "./path.js";
 
@@ -38,37 +28,10 @@ const STROKE_WIDTH = 0.35;
 const BORDER_COLOR = "#000000";
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
 
-interface EdgePathGeometry {
-  readonly path: OpenPath;
-  readonly reversedPath: OpenPath;
-  readonly pathData: string;
-  readonly bounds: Bounds;
-}
-
 export interface RenderBoardSvgOptions {
   readonly pathData?: string;
   readonly bluePathData?: string;
   readonly colorBorders?: boolean;
-}
-
-const DEFAULT_EDGE_PATH: EdgePathGeometry = Object.freeze({
-  path: fundamentalOpenPath,
-  reversedPath: reverseOpenPath(fundamentalOpenPath),
-  pathData: fundamentalPath,
-  bounds: fundamentalPathBounds,
-});
-
-function resolveEdgePath(options: RenderBoardSvgOptions): EdgePathGeometry {
-  if (options.pathData === undefined) {
-    return DEFAULT_EDGE_PATH;
-  }
-  const path = normalizeOpenPath(parseOpenPathData(options.pathData));
-  return {
-    path,
-    reversedPath: reverseOpenPath(path),
-    pathData: serializeOpenPath(path),
-    bounds: openPathBounds(path),
-  };
 }
 
 function formatNumber(value: number): string {
@@ -126,10 +89,7 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
   const system = tileSystem(shape);
   const topology = boardTopology(shape, rhombusAngleDegrees);
   const layout = renderLayout(shape, rhombusAngleDegrees);
-  const redEdgePath = resolveEdgePath(options);
-  const blueEdgePath = options.bluePathData === undefined
-    ? undefined
-    : resolveEdgePath({ pathData: options.bluePathData });
+  const edgePaths = resolveEdgePaths(options.pathData, options.bluePathData);
 
   const fills: string[] = [];
   const uses: string[] = [];
@@ -150,27 +110,21 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
         throw new RangeError(`Missing ${shape} edge ${direction}`);
       }
       const [start, end] = layout.edgeEndpoints(center, direction);
-      const edgePath = label.color === "blue" && blueEdgePath !== undefined
-        ? blueEdgePath
-        : redEdgePath;
-      const matrix = label.color === "blue" && blueEdgePath !== undefined
-        ? edgePathPlacementTransform(start, end, label.sign)
-        : edgePathTransform(start, end, label.color, label.sign);
-      bounds = unionBounds(bounds, transformBounds(edgePath.bounds, matrix));
-      const sourcePath = label.sign === -1 ? edgePath.reversedPath : edgePath.path;
-      sides.push(transformOpenPath(sourcePath, matrix));
+      const placed = placeEdgePath(edgePaths, label, start, end);
+      bounds = unionBounds(bounds, transformBounds(placed.definition.bounds, placed.matrix));
+      sides.push(placed.path);
 
       const adjacentIndex = topology.neighborIndex(board.width, board.height, index, direction);
       const adjacent = adjacentIndex === null ? null : board.cells[adjacentIndex];
       if (isPlacementForShape(adjacent, shape) && adjacentIndex !== null && adjacentIndex < index) {
         continue;
       }
-      const pathId = blueEdgePath === undefined
+      const pathId = edgePaths.blue === undefined
         ? PATH_ID
         : (label.color === "blue" ? BLUE_PATH_ID : RED_PATH_ID);
       const stroke = options.colorBorders === true ? COLORS[label.color] : BORDER_COLOR;
       uses.push(
-        `  <use href="#${pathId}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${stroke}" transform="${matrixAttribute(matrix)}"/>`,
+        `  <use href="#${pathId}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${stroke}" transform="${matrixAttribute(placed.matrix)}"/>`,
       );
     }
 
@@ -194,11 +148,11 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none" stroke-width="${formatNumber(STROKE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round">`,
     "  <defs>",
-    ...(blueEdgePath === undefined
-      ? [`    <path id="${PATH_ID}" d="${redEdgePath.pathData}"/>`]
+    ...(edgePaths.blue === undefined
+      ? [`    <path id="${PATH_ID}" d="${edgePaths.red.pathData}"/>`]
       : [
-        `    <path id="${RED_PATH_ID}" d="${redEdgePath.pathData}"/>`,
-        `    <path id="${BLUE_PATH_ID}" d="${blueEdgePath.pathData}"/>`,
+        `    <path id="${RED_PATH_ID}" d="${edgePaths.red.pathData}"/>`,
+        `    <path id="${BLUE_PATH_ID}" d="${edgePaths.blue.pathData}"/>`,
       ]),
     "  </defs>",
     ...fills,

@@ -52,14 +52,22 @@ describe("Studio board preview", () => {
 
   test("uses distinct authored red and blue definitions", () => {
     const result = solvedPreview();
-    expect(result.svg).toContain('id="tessera-edge-path-red"');
-    expect(result.svg).toContain('id="tessera-edge-path-blue"');
-    expect(result.svg).toMatch(/href="#tessera-edge-path-red"[^>]+data-color="red"/);
-    expect(result.svg).toMatch(/href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
+    expect(result.svg).toMatch(/data-color="red"[^>]+ d="M [^"]+ C /);
+    expect(result.svg).toMatch(/data-color="blue"[^>]+ d="M [^"]+ C /);
+    const redEdge = result.svg.match(/data-color="red"[^>]+ d="([^"]+)"/)?.[1];
+    const blueEdge = result.svg.match(/data-color="blue"[^>]+ d="([^"]+)"/)?.[1];
+    expect(redEdge).toBeTruthy();
+    expect(blueEdge).toBeTruthy();
+    expect(blueEdge).not.toBe(redEdge);
+  });
 
-    const blueDefinition = result.svg.match(/id="tessera-edge-path-blue" d="([^"]+)"/)?.[1];
-    const blueControlY = Number(blueDefinition?.match(/C [^,]+,([^ ]+)/)?.[1]);
-    expect(blueControlY).toBeGreaterThan(-7.888353);
+  test("draws every shared edge once using piece-set edge IDs", () => {
+    const result = solvedPreview({shape: 'square', seed: 'preview-edge-ids'});
+    const ids = [...result.svg.matchAll(/data-edge-id="([^"]+)"/g)].map((match) => match[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.some((id) => id.startsWith('edge:'))).toBe(true);
+    expect(ids.some((id) => id.startsWith('boundary:'))).toBe(true);
   });
 
   test("is deterministic for a visible fixed seed", () => {

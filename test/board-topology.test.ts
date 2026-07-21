@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  DIRECTIONS,
-  SQUARE_DIRECTIONS,
-  boardTopology,
-  cellIndex,
-  coordinates,
-  opposite,
-  rhombusRowCorrection,
-  squareOpposite,
-} from "../src/index.js";
+import { boardTopology } from "../src/model/board-topology.js";
+import { DIRECTIONS, cellIndex, coordinates, opposite } from "../src/model/hex-grid.js";
+import { rhombusRowCorrection } from "../src/model/rhombus-grid.js";
+import { SQUARE_DIRECTIONS, squareOpposite } from "../src/model/square-grid.js";
 
 test("hex row-major cells map to odd-column-down axial coordinates", () => {
   assert.deepEqual(coordinates(4, 0), [0, 0]);

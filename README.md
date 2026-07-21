@@ -144,12 +144,11 @@ former parallelogram interpretation is not retained as a compatibility mode.
 
 ```ts
 import {
-  generateBoard,
-  generateVariedBoard,
-  validateBoard,
+  piecesFromSolvedBoard,
+  solveBoard,
 } from "tessera";
 
-const result = generateBoard({
+const result = solveBoard({
   shape: "rhombus",
   rhombusAngleDegrees: 72.5,
   width: 12,
@@ -162,61 +161,85 @@ const result = generateBoard({
   },
 });
 
-if (result.board !== undefined) {
-  validateBoard(result.board, { requireComplete: true });
+if (result.status === "solved") {
+  const pieceSet = piecesFromSolvedBoard(result.board, {
+    redPathData: "M 0 0 C .25 -.5 .75 -.5 1 0",
+    bluePathData: "M 0 0 C .25 .35 .75 .6 1 0",
+  });
+  console.log(pieceSet.pieces.length, pieceSet.bounds);
 }
-
-const varied = generateVariedBoard({
-  width: 12,
-  height: 8,
-  seed: "example-pool",
-  candidateCount: 10,
-  targetTileFrequencies: [1, 1, 1, 1, 1, 1, 1, 1],
-});
 ```
 
-Render any board as a standalone, responsive SVG string:
+`solveBoard` returns a discriminated result. A `"solved"` result always has a
+complete, non-null board; timeout, cancellation, unsatisfiable, and search-limit
+results do not have a `board` property. Solving is deterministic for the same
+options, seed, and current topology.
+
+Use `partialBoard` or `fixed` to complete an existing layout:
 
 ```ts
-import { renderBoardSvg } from "tessera";
-
-const svg = renderBoardSvg(board);
-
-const customSvg = renderBoardSvg(board, {
-  pathData: "M 0 0 C .25 -.5 .75 -.5 1 0",
-  bluePathData: "M 0 0 C .25 .35 .75 .6 1 0",
+const result = solveBoard({
+  width: 2,
+  height: 1,
+  seed: "partial-example",
+  partialBoard: {
+    width: 2,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }, null],
+  },
 });
 ```
 
-Empty or malformed placements are left blank, and edge mismatches do not stop
-rendering. Shared occupied edges are drawn once using the lower cell index as
-the deterministic owner. The SVG uses a `viewBox` rather than fixed pixel
-dimensions.
-
-Omitting `shape` in library generation options or a board object selects hex.
-Square placements use tile types `0..3` and rotations
-`0..3`; rhombus placements use types `0..1` and rotations `0..1`; hex
-placements use tile types `0..7` and rotations `0..5`. A 90-degree rhombus
-keeps rhombus catalog rules; choose `shape: "square"` for quarter turns.
-
-Custom renderer path data accepts one continuous open SVG subpath made from
+Custom piece path data accepts one continuous open SVG subpath made from
 absolute or relative `M`, `L`, `Q`, and `C` commands. Its distinct endpoints
 are normalized onto each tile edge, matching the draw studio's `(0,0)` to
 `(1,0)` export format.
 
-`pathData` selects red edge geometry and `bluePathData` selects independently
-authored blue geometry. If `bluePathData` is omitted, blue edges use the
-resolved red path reflected across its baseline.
+`redPathData` selects red edge geometry and `bluePathData` selects independently
+authored blue geometry. If `bluePathData` is omitted, blue edges use reflected
+red geometry. An optional positive `sideLength` scales the complete result.
 
-`tileWeights` and variety scoring are preferences, not guaranteed frequencies
-or uniform random sampling. Use `tileCountBounds` for hard minimum and maximum
-counts.
+Piece centers remain in Tessera's natural centered coordinate system. Edge
+points and piece bounds are local to their piece center; `PieceSet.bounds` is
+the tight aggregate bound in the shared coordinate system. Translate every
+center by `(-bounds.left, -bounds.top)` when a consumer needs a positive image
+origin.
 
-Generation is deterministic for the same options, seed, and current topology.
-Candidate-pool results include `candidateBaseSeed` and `selectedSeed`; the
-latter reproduces the selected board with `generateBoard`. Seeds from releases
-that used parallelogram board regions are not expected to reproduce the same
-cells.
+Each `PieceEdge` contains ordered `Line` or `Cubic` commands plus color, sign,
+direction, neighbor, and `edgeId` metadata. Both owners of a shared physical
+edge receive the same ID within one result. IDs are not stable identifiers
+across separate calls or releases.
+
+An `@umkehr/jigsaw` mask can be created without coupling Tessera to that
+package:
+
+```ts
+import type { PathSegment } from "@umkehr/jigsaw";
+
+const piece = pieceSet.pieces[0];
+if (piece === undefined) throw new Error("Expected at least one piece");
+const mask: PathSegment[] = [
+  { type: "Line", to: piece.edges[0].start },
+  ...piece.edges.flatMap((edge) =>
+    edge.commands.map((command) => ({
+      ...command,
+      edgeId: edge.edgeId,
+    })),
+  ),
+];
+```
+
+`PieceSet` also supplies columns, rows, aggregate bounds, placement metadata,
+centers, tight local bounds, and reciprocal neighbor offsets. A Jigsaw adapter
+can derive `pieceCount`, `grid`, translated image/surface dimensions, pieces,
+and neighbors from those fields while choosing its own image, background, and
+surface policy.
+
+Omitting `shape` when solving selects hex. Square placements use tile types
+`0..3` and rotations `0..3`; rhombus placements use types `0..1` and rotations
+`0..1`; hex placements use tile types `0..7` and rotations `0..5`. Tile weights
+are preferences rather than guaranteed frequencies; use `tileCountBounds` for
+hard minimum and maximum counts.
 
 ## Solver behavior
 

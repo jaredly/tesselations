@@ -1,20 +1,23 @@
-export * from "./model/board.js";
-export * from "./model/board-topology.js";
-export * from "./model/edge.js";
-export * from "./model/hex-grid.js";
-export * from "./model/rhombus-grid.js";
-export * from "./model/shape.js";
-export * from "./model/square-grid.js";
-export * from "./model/tile.js";
-export * from "./model/tile-system.js";
-export * from "./solver/bitset.js";
-export * from "./solver/compatibility.js";
-export * from "./solver/constraints.js";
-export * from "./solver/csp-solver.js";
-export * from "./solver/enumerate.js";
-export * from "./solver/generate.js";
-export * from "./solver/random.js";
-export * from "./svg/render-board.js";
-export * from "./validate/validate-board.js";
-export * from "./variety/metrics.js";
-export * from "./variety/scoring.js";
+export { piecesFromSolvedBoard } from "./piece-geometry.js";
+export { solveBoard } from "./solve-board.js";
+
+export type {
+  Piece,
+  PieceBounds,
+  PieceEdge,
+  PieceGeometryOptions,
+  PieceNeighbor,
+  PiecePathCommand,
+  PieceSet,
+  Point,
+} from "./piece-geometry.js";
+export type {
+  PartialBoard,
+  Placement,
+  SolveBoardOptions,
+  SolveBoardResult,
+  SolveStats,
+  SolvedBoard,
+  TileCountBound,
+  TileShape,
+} from "./solve-board.js";

@@ -8,6 +8,7 @@ import {
   pathEnd,
   p0,
   p1,
+  tightOpenPathBounds,
 } from "../src/svg/path.js";
 
 const EPSILON = 1e-9;
@@ -81,6 +82,25 @@ test("computed bounds contain every endpoint and control", () => {
   const path = parseOpenPathData("M 0 0 L .2 -.5 C .3 -2 .8 3 1 0");
   const bounds = openPathBounds(path);
   assert.deepEqual(bounds, { minX: 0, minY: -2, maxX: 1, maxY: 3 });
+});
+
+test("tight bounds use cubic extrema instead of control-point bounds", () => {
+  const path = parseOpenPathData("M 0 0 C 0 1 1 1 1 0");
+  assert.deepEqual(tightOpenPathBounds(path), { minX: 0, minY: 0, maxX: 1, maxY: 0.75 });
+});
+
+test("tight bounds handle linear and degenerate cubic derivatives", () => {
+  const lineLike = parseOpenPathData("M 0 0 C .333333333333 0 .666666666667 0 1 0");
+  const vertical = parseOpenPathData("M 2 -1 C 2 -1 2 3 2 3");
+  const mixed = parseOpenPathData("M 0 0 L -2 4 C -1 8 3 -4 5 2");
+  assert.deepEqual(tightOpenPathBounds(lineLike), { minX: 0, minY: 0, maxX: 1, maxY: 0 });
+  assert.deepEqual(tightOpenPathBounds(vertical), { minX: 2, minY: -1, maxX: 2, maxY: 3 });
+  const bounds = tightOpenPathBounds(mixed);
+  assert.equal(bounds.minX, -2);
+  assert.equal(bounds.maxX, 5);
+  assert.equal(bounds.minY, 0);
+  assert.ok(bounds.maxY > 4);
+  assert.ok(bounds.maxY < 8);
 });
 
 test("rejects unsupported, closed, multiple, malformed, and degenerate paths", () => {

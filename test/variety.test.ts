@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  calculateVarietyMetrics,
-  generateBoard,
-  generateVariedBoard,
-  scoreVariety,
-  validateBoard,
-  type Board,
-} from "../src/index.js";
+import type { Board } from "../src/model/board.js";
+import { generateBoard } from "../src/solver/generate.js";
+import { validateBoard } from "../src/validate/validate-board.js";
+import { calculateVarietyMetrics } from "../src/variety/metrics.js";
+import { generateVariedBoard, scoreVariety } from "../src/variety/scoring.js";
 
 test("exact tile count bounds are enforced", () => {
   const result = generateBoard({

@@ -2,26 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  HEX_SYSTEM,
-  RHOMBUS_SYSTEM,
-  SQUARE_DIRECTIONS,
-  SQUARE_SYSTEM,
-  boardTopology,
   boardDocument,
-  compatibilityForSystem,
-  edgesMatch,
-  enumerateBoards,
-  generateBoard,
   isPlacementForShape,
   parseBoard,
-  resolveRhombusAngleDegrees,
-  resolveShape,
-  squareNeighborIndex,
-  squareOpposite,
-  stateMask,
-  validateBoard,
   type Board,
-} from "../src/index.js";
+} from "../src/model/board.js";
+import { boardTopology } from "../src/model/board-topology.js";
+import { edgesMatch } from "../src/model/edge.js";
+import { resolveRhombusAngleDegrees, resolveShape } from "../src/model/shape.js";
+import { SQUARE_DIRECTIONS, squareNeighborIndex, squareOpposite } from "../src/model/square-grid.js";
+import { HEX_SYSTEM, RHOMBUS_SYSTEM, SQUARE_SYSTEM } from "../src/model/tile.js";
+import { stateMask } from "../src/solver/bitset.js";
+import { compatibilityForSystem } from "../src/solver/compatibility.js";
+import { enumerateBoards } from "../src/solver/enumerate.js";
+import { generateBoard } from "../src/solver/generate.js";
+import { validateBoard } from "../src/validate/validate-board.js";
 
 const EXPECTED_SQUARE_EDGES = [
   ["red:-1", "red:-1", "blue:1", "blue:1"],

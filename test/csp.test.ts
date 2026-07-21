@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  COMPATIBLE,
-  DIRECTIONS,
-  ORIENTED_TILES,
-  edgesMatch,
-  generateBoard,
-  opposite,
-  stateMask,
-  validateBoard,
-  type Board,
-} from "../src/index.js";
+import type { Board } from "../src/model/board.js";
+import { edgesMatch } from "../src/model/edge.js";
+import { DIRECTIONS, opposite } from "../src/model/hex-grid.js";
+import { ORIENTED_TILES } from "../src/model/tile.js";
+import { stateMask } from "../src/solver/bitset.js";
+import { COMPATIBLE } from "../src/solver/compatibility.js";
+import { generateBoard } from "../src/solver/generate.js";
+import { validateBoard } from "../src/validate/validate-board.js";
 
 test("compatibility masks agree with direct edge matching", () => {
   for (const direction of DIRECTIONS) {
