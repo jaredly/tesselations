@@ -31,6 +31,9 @@
           <button id="path-data-button" class="button button-secondary" type="button" aria-haspopup="dialog" aria-controls="path-dialog">
             Path data
           </button>
+          <button id="preview-button" class="button button-secondary" type="button" aria-haspopup="dialog" aria-controls="preview-dialog">
+            Preview
+          </button>
           <button id="clear-button" class="button button-primary" type="button" aria-controls="path-editor tile-grid">
             Clear
           </button>
@@ -111,6 +114,25 @@
         <div class="dialog-actions">
           <button id="copy-button" class="button button-secondary" type="button">Copy</button>
           <button id="import-button" class="button button-primary" type="button">Import</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-dialog-title">
+      <form method="dialog" class="dialog-frame preview-dialog-frame">
+        <div class="dialog-heading">
+          <h2 id="preview-dialog-title">10 x 10 preview</h2>
+          <button class="icon-button" type="submit" aria-label="Close board preview" title="Close">&times;</button>
+        </div>
+        <div class="preview-meta">
+          <span>Seed</span>
+          <output id="preview-seed">Not generated</output>
+        </div>
+        <output id="preview-status" class="dialog-status preview-status" aria-live="polite"></output>
+        <div id="board-preview-surface" class="board-preview-surface" role="img" aria-label="Generated 10 by 10 Tessera board"></div>
+        <div class="dialog-actions preview-dialog-actions">
+          <button id="regenerate-preview-button" class="button button-secondary" type="button">Regenerate</button>
+          <button id="download-preview-button" class="button button-primary" type="button" disabled>Download SVG</button>
         </div>
       </form>
     </dialog>

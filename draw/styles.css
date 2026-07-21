@@ -408,7 +408,8 @@ input:focus-visible,
   stroke-width: 0.045;
 }
 
-.path-dialog {
+.path-dialog,
+.preview-dialog {
   width: min(620px, calc(100% - 32px));
   max-height: calc(100vh - 32px);
   padding: 0;
@@ -417,8 +418,13 @@ input:focus-visible,
   color: #202428;
 }
 
-.path-dialog::backdrop {
+.path-dialog::backdrop,
+.preview-dialog::backdrop {
   background: rgb(32 36 40 / 45%);
+}
+
+.preview-dialog {
+  width: min(980px, calc(100% - 32px));
 }
 
 .dialog-frame {
@@ -455,6 +461,58 @@ input:focus-visible,
 
 .dialog-status[data-kind="success"] {
   color: #24684f;
+}
+
+.preview-dialog-frame {
+  grid-template-rows: auto auto auto minmax(220px, 1fr) auto;
+  width: 100%;
+  min-height: min(760px, calc(100vh - 34px));
+  max-height: calc(100vh - 34px);
+}
+
+.preview-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  color: #4d555b;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.preview-meta output {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #202428;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 500;
+}
+
+.preview-status {
+  min-height: 1.2em;
+}
+
+.board-preview-surface {
+  display: grid;
+  min-width: 0;
+  min-height: 220px;
+  place-items: center;
+  overflow: auto;
+  border: 1px solid #d1d6da;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.board-preview-surface svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: calc(100vh - 210px);
+}
+
+.preview-dialog-actions {
+  flex-wrap: wrap;
 }
 
 .measurement-svg {
@@ -508,6 +566,7 @@ input:focus-visible,
   .toolbar-actions {
     width: 100%;
     flex-shrink: 0;
+    flex-wrap: wrap;
   }
 
   .button {
@@ -515,7 +574,7 @@ input:focus-visible,
   }
 
   .toolbar-actions .button:not(.delete-mode-button) {
-    flex: 1;
+    flex: 1 1 84px;
   }
 
   .toolbar-actions .icon-button {
@@ -547,6 +606,26 @@ input:focus-visible,
 
   .tile-grid {
     grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+
+  .path-dialog,
+  .preview-dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100vh - 20px);
+  }
+
+  .preview-dialog-frame {
+    min-height: calc(100vh - 22px);
+    max-height: calc(100vh - 22px);
+    padding: 12px;
+  }
+
+  .board-preview-surface {
+    min-height: 180px;
+  }
+
+  .preview-dialog-actions .button {
+    flex: 1 1 120px;
   }
 }
 

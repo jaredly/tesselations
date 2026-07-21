@@ -30,6 +30,7 @@ import {
   splitSegment,
   tileEdges,
 } from "./geometry.js";
+import { renderBoardPreview } from "./board-preview.js";
 import { parsePathDataToNodes } from "./path-data.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -64,6 +65,13 @@ const redoButton = document.querySelector("#redo-button");
 const deleteModeButton = document.querySelector("#delete-mode-button");
 const clearButton = document.querySelector("#clear-button");
 const drawStatus = document.querySelector("#draw-status");
+const previewButton = document.querySelector("#preview-button");
+const previewDialog = document.querySelector("#preview-dialog");
+const previewSeed = document.querySelector("#preview-seed");
+const previewStatus = document.querySelector("#preview-status");
+const boardPreviewSurface = document.querySelector("#board-preview-surface");
+const regeneratePreviewButton = document.querySelector("#regenerate-preview-button");
+const downloadPreviewButton = document.querySelector("#download-preview-button");
 const pathDataButton = document.querySelector("#path-data-button");
 const pathDialog = document.querySelector("#path-dialog");
 const pathDialogTitle = document.querySelector("#path-dialog-title");
@@ -108,6 +116,11 @@ const state = {
   lastTouchTap: null,
   suppressDblClickUntil: 0,
   modifierDeleteTime: 0,
+  preview: {
+    seed: null,
+    svg: null,
+    snapshot: null,
+  },
 };
 
 const previewSources = [];
@@ -140,6 +153,121 @@ function setDialogStatus(message, kind = "") {
   }
   dialogStatus.value = message;
   dialogStatus.dataset.kind = kind;
+}
+
+function setPreviewStatus(message, kind = "") {
+  if (!previewStatus) {
+    return;
+  }
+  previewStatus.value = message;
+  previewStatus.dataset.kind = kind;
+}
+
+function clearBoardPreview() {
+  state.preview.svg = null;
+  boardPreviewSurface?.replaceChildren();
+  if (downloadPreviewButton) {
+    downloadPreviewButton.disabled = true;
+  }
+}
+
+function currentPreviewSnapshot() {
+  return Object.freeze({
+    shape: state.shape,
+    ...(state.shape === "rhombus"
+      ? { rhombusAngleDegrees: state.rhombusAngleDegrees }
+      : {}),
+    redPathData: serializePath(normalizeEditorPath(currentPath("red"))),
+    bluePathData: serializePath(normalizeEditorPath(currentPath("blue"))),
+  });
+}
+
+function insertBoardPreview(svg) {
+  if (!boardPreviewSurface) {
+    throw new Error("Board preview surface is unavailable.");
+  }
+  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = parsed.documentElement;
+  if (root.localName !== "svg" || root.namespaceURI !== SVG_NS
+    || parsed.querySelector("parsererror")) {
+    throw new Error("The generated board SVG could not be parsed.");
+  }
+  boardPreviewSurface.replaceChildren(document.importNode(root, true));
+}
+
+function renderPreviewSnapshot({ regenerate = false } = {}) {
+  const snapshot = state.preview.snapshot;
+  if (snapshot === null) {
+    return;
+  }
+  if (regeneratePreviewButton) {
+    regeneratePreviewButton.disabled = true;
+  }
+  if (downloadPreviewButton) {
+    downloadPreviewButton.disabled = true;
+  }
+  boardPreviewSurface?.setAttribute("aria-busy", "true");
+  setPreviewStatus("");
+
+  try {
+    const result = renderBoardPreview({
+      ...snapshot,
+      ...(!regenerate && state.preview.seed !== null
+        ? { seed: state.preview.seed }
+        : {}),
+    });
+    state.preview.seed = result.seed;
+    if (previewSeed) {
+      previewSeed.value = result.seed;
+    }
+    if (result.status !== "solved") {
+      clearBoardPreview();
+      setPreviewStatus(`Unable to generate preview (${result.status}).`, "error");
+      return;
+    }
+    insertBoardPreview(result.svg);
+    state.preview.svg = result.svg;
+    if (downloadPreviewButton) {
+      downloadPreviewButton.disabled = false;
+    }
+    setPreviewStatus("Preview ready.", "success");
+  } catch (error) {
+    clearBoardPreview();
+    setPreviewStatus("Unable to render the board preview.", "error");
+    console.error("Board preview failed", error);
+  } finally {
+    boardPreviewSurface?.setAttribute("aria-busy", "false");
+    if (regeneratePreviewButton) {
+      regeneratePreviewButton.disabled = false;
+    }
+  }
+}
+
+function openBoardPreview() {
+  if (!previewDialog) {
+    return;
+  }
+  state.preview.snapshot = currentPreviewSnapshot();
+  if (!previewDialog.open) {
+    previewDialog.showModal();
+  }
+  renderPreviewSnapshot();
+}
+
+function downloadBoardPreview() {
+  if (state.preview.svg === null || state.preview.snapshot === null) {
+    return;
+  }
+  const blob = new Blob([state.preview.svg], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `tessera-${state.preview.snapshot.shape}-10x10.svg`;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function previewPoints(system) {
@@ -939,6 +1067,14 @@ deleteModeButton?.addEventListener("click", () => {
   state.lastTouchTap = null;
   setStatus(state.deleteMode ? "Delete on" : "Delete off");
   updateControls();
+});
+previewButton?.addEventListener("click", openBoardPreview);
+regeneratePreviewButton?.addEventListener("click", () => {
+  renderPreviewSnapshot({ regenerate: true });
+});
+downloadPreviewButton?.addEventListener("click", downloadBoardPreview);
+previewDialog?.addEventListener("close", () => {
+  setPreviewStatus("");
 });
 
 document.addEventListener("keydown", (event) => {
