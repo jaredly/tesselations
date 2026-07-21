@@ -13,10 +13,10 @@ reusable React screen and would retain two competing render models.
 
 The recommended implementation is a real conversion:
 
-* make `draw/` a private `tessera-studio` package with package-local Vite,
+* make `draw/` a private `tesselations-studio` package with package-local Vite,
   TypeScript, and Vitest scripts;
 * reduce `index.html` to metadata, a `#root`, and `/src/main.tsx`;
-* export a `TesseraStudio` component independently of the standalone entry
+* export a `TesselationsStudio` component independently of the standalone entry
   point;
 * move render-driving application state into React while keeping pointer
   interaction bookkeeping and browser DOM handles in refs;
@@ -43,7 +43,7 @@ Vite's development server and preview server cover that responsibility.
 
 The repository is in the middle of a separate monorepo/package-manager change:
 
-* `.tasks/067ni-monorepo/task.md` says `draw/` will become `tessera-studio` and
+* `.tasks/067ni-monorepo/task.md` says `draw/` will become `tesselations-studio` and
   its UI must be exportable for use as a sub-screen;
 * `package.json` and the untracked `pnpm-lock.yaml` already contain the newly
   added `dosido` dependency;
@@ -52,8 +52,8 @@ The repository is in the middle of a separate monorepo/package-manager change:
 
 The React work should be implemented after, or explicitly together with, that
 task. Otherwise this task would need to guess the final workspace package name,
-workspace globs, root delegation scripts, and how `tessera-studio` depends on
-`tessera`.
+workspace globs, root delegation scripts, and how `tesselations-studio` depends on
+`tesselations`.
 
 ### UI and state
 
@@ -101,7 +101,7 @@ The conversion does not require rewriting the mathematical core:
   states.
 
 `generateBoard` and `renderBoardSvg` are public exports from `src/index.ts`, so
-the preview adapter should import them from the `tessera` workspace package
+the preview adapter should import them from the `tesselations` workspace package
 instead of reaching into `../src/solver` and `../src/svg`. This is important
 once the Studio is an actual package and avoids binding it to another package's
 private directory structure. The `colors` assertion in
@@ -133,7 +133,7 @@ requirement. Typia and its Vite plugin are Umkehr-domain dependencies and are
 not relevant here.
 
 Umkehr currently resolves React 19, Vite 7, Vitest 4, and TypeScript 5.9. The
-implementation should use versions resolved by the final Tessera workspace
+implementation should use versions resolved by the final Tesselations workspace
 rather than blindly copying patch versions from a sibling repository.
 
 ## Recommended package shape
@@ -149,7 +149,7 @@ draw/
   src/
     main.tsx              # standalone createRoot entry
     index.ts              # reusable package exports
-    TesseraStudio.tsx
+    TesselationsStudio.tsx
     PathEditor.tsx
     TilePreviews.tsx
     PathDataDialog.tsx
@@ -165,7 +165,7 @@ draw/
 ```
 
 The exact component split should follow behavior ownership rather than the
-outline mechanically. `TesseraStudio` should own editor state and commands;
+outline mechanically. `TesselationsStudio` should own editor state and commands;
 the path editor should own SVG/pointer event translation; and the two dialogs
 should own their draft/open behavior. Small toolbar controls do not need their
 own abstractions unless they remove real repetition.
@@ -174,7 +174,7 @@ A package manifest following Umkehr would contain, conceptually:
 
 ```json
 {
-  "name": "tessera-studio",
+  "name": "tesselations-studio",
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./styles.css": "./src/styles.css" },
@@ -189,7 +189,7 @@ A package manifest following Umkehr would contain, conceptually:
 ```
 
 Dependencies would include `react`, `react-dom`, and the final workspace form
-of `tessera`; development dependencies would include React types, TypeScript,
+of `tesselations`; development dependencies would include React types, TypeScript,
 Vite, Vitest, and Testing Library plus a DOM test environment if component
 tests are added. If this package remains non-published, source exports match
 Umkehr's app packages. If it will be published later, it needs a separate
@@ -239,7 +239,7 @@ frames, pointer capture where possible, and object URLs. The current native
 dialog and SVG behavior can remain; React does not require replacing those
 platform APIs.
 
-The generated board SVG is trusted output from Tessera. It can be rendered in
+The generated board SVG is trusted output from Tesselations. It can be rendered in
 the preview with a narrowly scoped `dangerouslySetInnerHTML`, or the renderer
 can gain a structured React-friendly representation. The former is the
 pragmatic migration choice and should be isolated to the preview component;
@@ -250,7 +250,7 @@ SVG, rather than inserted directly.
 
 Keep the existing class names and CSS initially so the renderer change does not
 become a visual redesign. Move the stylesheet under `src/` and import it from
-the standalone entry or expose it as `tessera-studio/styles.css`, following
+the standalone entry or expose it as `tesselations-studio/styles.css`, following
 Umkehr's exported-screen packages.
 
 The stylesheet currently owns global `:root`, `*`, and `body` rules. Those are
@@ -299,11 +299,11 @@ the CSS remains unchanged.
 ## Suggested implementation order
 
 1. Finish or reconcile `.tasks/067ni-monorepo`, settling workspace ownership,
-   package names, root scripts, and the `tessera` dependency.
+   package names, root scripts, and the `tesselations` dependency.
 2. Add the private `draw/package.json`, TS config, minimal Vite HTML/entry, and
-   a package-exported `TesseraStudio` shell while preserving current styling.
+   a package-exported `TesselationsStudio` shell while preserving current styling.
 3. Move and type the pure geometry, path parsing, and preview adapter; switch
-   their tests from Bun to Vitest and import Tessera through its public API.
+   their tests from Bun to Vitest and import Tesselations through its public API.
 4. Extract the current state transitions and histories into typed state/actions
    with parity tests before replacing DOM rendering.
 5. Convert controls, tile previews, editor SVG/gestures, path dialog, and board
@@ -325,18 +325,18 @@ the CSS remains unchanged.
    Full TypeScript is recommended given both repositories' conventions, but it
    materially increases this task's diff because `geometry.js` is large.
     - typescript/tsx yes please
-3. Is `tessera-studio` only a private workspace/source package for now, or must
+3. Is `tesselations-studio` only a private workspace/source package for now, or must
    it produce a publishable library artifact? The current monorepo task says
    the server is non-published and the UI is exportable, but does not say the UI
    package itself is publishable.
     - we want it to be publishable as a component that can be used in larger projects
 4. What should the reusable component API expose? At minimum, should hosts be
    able to supply initial red/blue paths and receive path changes, or is an
-   uncontrolled self-contained `<TesseraStudio />` sufficient for the first
+   uncontrolled self-contained `<TesselationsStudio />` sufficient for the first
    version?
     - supply initial paths & receive path changes, it should be a controlled component
 5. Should component CSS be imported automatically by the component, or exposed
-   as a separate `tessera-studio/styles.css` import? A separate explicit export
+   as a separate `tesselations-studio/styles.css` import? A separate explicit export
    is recommended for embeddability and matches Umkehr library packages.
     - styles.css sounds good
 6. Should the package add `@vitejs/plugin-react` for Fast Refresh, or follow
@@ -350,7 +350,7 @@ the CSS remains unchanged.
     - no
 8. Should this task add a browser test runner such as Playwright, or perform
    browser verification without committing a new e2e harness? There is no
-   current browser-test setup in Tessera, but SVG pointer behavior cannot be
+   current browser-test setup in Tesselations, but SVG pointer behavior cannot be
    adequately covered by JSDOM alone.
     - sure let's use playwright
 9. Can `draw/server.js` be removed now? It has no behavior beyond static Bun

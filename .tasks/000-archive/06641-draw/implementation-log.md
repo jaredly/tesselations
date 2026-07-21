@@ -46,13 +46,13 @@
   status sizing, and touch-only scroll suppression on the editor.
 * Added a narrow-screen toolbar wrap so the title and commands do not collide at
   the 320px minimum viewport. No decorative assets or dependencies were added;
-  the live Tessera SVGs remain the primary visual content.
+  the live Tesselations SVGs remain the primary visual content.
 
 ## Phase 6: Integration and verification
 
 * `npm run test:draw` passes all 16 geometry tests (300 expectations), and the
   existing `npm test` suite passes all 47 TypeScript/Node tests.
-* `bun build draw/index.html --outdir /tmp/tessera-draw-build` bundled the HTML,
+* `bun build draw/index.html --outdir /tmp/tesselations-draw-build` bundled the HTML,
   CSS, and four JavaScript modules successfully. The live `Bun.serve` route
   returned HTTP 200 with the expected HTML content, and `git diff --check`
   passed.

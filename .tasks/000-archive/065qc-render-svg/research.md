@@ -106,9 +106,9 @@ A minimal output structure is:
 
 ```xml
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="..." role="img">
-  <defs><path id="tessera-edge" d="..."/></defs>
+  <defs><path id="tesselations-edge" d="..."/></defs>
   <g data-cell-index="0" transform="translate(...)">
-    <use href="#tessera-edge" class="edge edge-red" transform="matrix(...)"/>
+    <use href="#tesselations-edge" class="edge edge-red" transform="matrix(...)"/>
     ...
   </g>
 </svg>

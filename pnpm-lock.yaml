@@ -20,7 +20,7 @@ importers:
 
   draw:
     dependencies:
-      tessera:
+      tesselations:
         specifier: workspace:*
         version: link:..
     devDependencies:

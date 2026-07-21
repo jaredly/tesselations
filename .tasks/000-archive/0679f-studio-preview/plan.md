@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a `Preview` command to Tessera Path Studio that generates a 10 by 10 board
+Add a `Preview` command to Tesselations Path Studio that generates a 10 by 10 board
 from the current Studio shape and renders it in a modal with the current red
 and blue edge paths. The displayed and downloaded SVG must use the same solver,
 tile fill palette, edge colors, geometry, and serialization as CLI `--svg`
@@ -240,7 +240,7 @@ Download the stored SVG string, not a reserialized copy of the inserted DOM.
 This preserves the production renderer's deterministic output exactly.
 
 Use a UTF-8 SVG Blob and a temporary object URL. Trigger a temporary anchor
-with a stable filename such as `tessera-<shape>-10x10.svg`, then revoke the URL
+with a stable filename such as `tesselations-<shape>-10x10.svg`, then revoke the URL
 and remove the anchor after the click. Do not include the raw random seed in
 the filename unless it is sanitized first.
 
@@ -315,7 +315,7 @@ Run:
 ```sh
 npm run test:draw
 npm test
-bun build draw/index.html --outdir /tmp/tessera-draw-preview-build
+bun build draw/index.html --outdir /tmp/tesselations-draw-preview-build
 ```
 
 The production suite is required because the browser adapter imports solver

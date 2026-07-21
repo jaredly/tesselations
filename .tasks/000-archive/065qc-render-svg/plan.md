@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a dependency-free SVG renderer for Tessera boards and expose it through both
+Add a dependency-free SVG renderer for Tesselations boards and expose it through both
 the library and the existing CLI.
 
 The renderer must:
@@ -230,7 +230,7 @@ serializer helpers without a concrete consumer.
 Add a short README library example:
 
 ```ts
-import { renderBoardSvg } from "tessera";
+import { renderBoardSvg } from "tesselations";
 
 const svg = renderBoardSvg(board);
 ```
@@ -258,7 +258,7 @@ Extend the existing flag parser usage without changing JSON stdout behavior.
 Support:
 
 ```text
-tessera generate --width 12 --height 8 --seed example --svg board.svg
+tesselations generate --width 12 --height 8 --seed example --svg board.svg
 ```
 
 After a board is solved, call `renderBoardSvg` and write the string with
@@ -270,7 +270,7 @@ stdout. If generation does not return a board, do not create an SVG file.
 Support:
 
 ```text
-tessera validate board.json --svg board.svg
+tesselations validate board.json --svg board.svg
 ```
 
 Write an SVG when the board dimensions and cell array define usable layout,
@@ -352,7 +352,7 @@ src/svg/path.ts
 src/svg/geometry.ts
 src/svg/render-board.ts
 src/index.ts
-src/cli/tessera.ts
+src/cli/tesselations.ts
 test/svg-renderer.test.ts
 test/cli.test.ts                 new or existing CLI coverage location
 README.md

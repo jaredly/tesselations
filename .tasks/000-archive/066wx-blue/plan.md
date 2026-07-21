@@ -2,7 +2,7 @@
 
 ## Goal
 
-Allow the SVG renderer, CLI, and Tessera Path Studio to use an independently
+Allow the SVG renderer, CLI, and Tesselations Path Studio to use an independently
 authored path for blue edges.
 
 The existing path remains the red path. If no blue path is supplied, blue edges
@@ -90,7 +90,7 @@ Preserve all current metadata attributes, stroke colors, tile fill order,
 shared-edge ownership, number formatting, and board-shape behavior.
 
 When `bluePathData` is absent, keep the current single
-`tessera-edge-path` definition and color-aware matrices exactly as emitted
+`tesselations-edge-path` definition and color-aware matrices exactly as emitted
 today. A custom red path without explicit blue must therefore continue to
 produce its reflected shape on blue edges through the current transform.
 
@@ -130,7 +130,7 @@ Cover:
 
 ### 2.1 Read and validate both optional inputs
 
-Extend `svgOutputOptions()` in `src/cli/tessera.ts` to read:
+Extend `svgOutputOptions()` in `src/cli/tesselations.ts` to read:
 
 * `--path <file>` into `RenderBoardSvgOptions.pathData`; and
 * `--blue-path <file>` into `RenderBoardSvgOptions.bluePathData`.
@@ -463,7 +463,7 @@ Copy/export red and blue normalized path data from Studio into separate
 temporary files. Render both a hex and square board with:
 
 ```sh
-npm run tessera -- generate ... \
+npm run tesselations -- generate ... \
   --svg board.svg --path red.path --blue-path blue.path
 ```
 

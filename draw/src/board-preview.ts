@@ -6,7 +6,7 @@ import {
   type PiecePathCommand,
   type Point,
   type TileShape,
-} from 'tessera';
+} from 'tesselations';
 
 const PREVIEW_SIZE = 10;
 const STROKE_WIDTH = 0.35;

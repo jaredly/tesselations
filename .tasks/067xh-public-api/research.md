@@ -1,4 +1,4 @@
-# Tessera public API research
+# Tesselations public API research
 
 ## Summary
 
@@ -17,14 +17,14 @@ only `"."`, so removing a symbol from `src/index.ts` is sufficient to make it
 non-public to normal package consumers even though its source module remains in
 the repository.
 
-The piece result should be owned by Tessera rather than importing
+The piece result should be owned by Tesselations rather than importing
 `@umkehr/jigsaw` types. It should nevertheless be deliberately easy to adapt to
 `JigsawPiece`: piece-local coordinates, bounds, neighbors, cubic/line path
 commands, and one identical `edgeId` on both representations of a shared edge.
-An edge-oriented Tessera result is preferable to directly copying Umkehr's
-`PathSegment[]` encoding because it retains Tessera metadata such as direction,
+An edge-oriented Tesselations result is preferable to directly copying Umkehr's
+`PathSegment[]` encoding because it retains Tesselations metadata such as direction,
 tile edge color/sign, and neighbor cell. A small Umkehr-side adapter can flatten
-each Tessera edge into `PathSegment`s.
+each Tesselations edge into `PathSegment`s.
 
 ## Current root surface
 
@@ -42,7 +42,7 @@ one undifferentiated contract:
 
 This makes implementation choices such as bigint domains, state numbering,
 direction numbering, catalog layout, path normalization, and search strategy
-look stable to consumers. Those are precisely the details Tessera should be
+look stable to consumers. Those are precisely the details Tesselations should be
 free to change.
 
 The current high-level solve entry point is `generateBoard(options)`. Despite
@@ -55,8 +55,8 @@ partial input.
 There are currently a few root-import tests (`csp`, `enumerate`, shape, and
 variety tests), but the application code is not dependent on the broad barrel:
 
-* `src/cli/tessera.ts` imports concrete internal modules;
-* `draw/` imports Tessera internals with relative paths; and
+* `src/cli/tesselations.ts` imports concrete internal modules;
+* `draw/` imports Tesselations internals with relative paths; and
 * most unit tests already import the module under test directly.
 
 That means the root can be reduced without forcing an internal reorganization.
@@ -146,7 +146,7 @@ propagations, backtracks, attempts, and maximum depth expose solver mechanics.
 ## Piece geometry contract
 
 The new conversion should return geometry, not an SVG document and not an
-Umkehr `JigsawBoard`. Tessera knows tile topology and edge curves; it should not
+Umkehr `JigsawBoard`. Tesselations knows tile topology and edge curves; it should not
 choose Umkehr concerns such as image size, surface behavior, tray margin, or
 game state.
 
@@ -214,7 +214,7 @@ rhombus layouts.
 
 The first edge's `start`, followed by every edge command in perimeter order,
 forms a closed piece path. Repeating `edgeId` on every flattened command for an
-edge is important: a custom Tessera edge can contain several cubic/line
+edge is important: a custom Tesselations edge can contain several cubic/line
 segments, and Umkehr's border logic associates individual `PathSegment`s by
 ID. Both pieces adjacent to the same physical edge must use the exact same ID.
 A deterministic topology-derived ID such as `edge:<lower-cell>:<higher-cell>`
@@ -234,9 +234,9 @@ const mask: PathSegment[] = [
 ```
 
 The real adapter will need to handle the empty-edge case defensively, but a
-valid solved Tessera piece always has four or six edges. Tessera emits only
+valid solved Tesselations piece always has four or six edges. Tesselations emits only
 line and cubic commands, both of which are members of Umkehr's `PathSegment`
-union; Umkehr's optional quadratic variant need not be copied into Tessera.
+union; Umkehr's optional quadratic variant need not be copied into Tesselations.
 
 `PieceGeometryOptions` should initially include only authored edge paths and an
 optional scale:
@@ -249,7 +249,7 @@ export interface PieceGeometryOptions {
 }
 ```
 
-These names match the current renderer behavior: red defaults to Tessera's
+These names match the current renderer behavior: red defaults to Tesselations's
 built-in path, blue defaults to a reflection of the resolved red path, and an
 explicit blue path is independent. The conversion can reuse the existing path
 normalization, layout, transform, and reversal code internally. It should
@@ -275,7 +275,7 @@ SVG output without making those operations library APIs. A CLI feature and a
 package-root API do not need identical surfaces.
 
 If standalone SVG rendering is known to be externally useful, it is the
-strongest candidate for a later explicit subpath such as `tessera/svg`. It
+strongest candidate for a later explicit subpath such as `tesselations/svg`. It
 should not remain in the minimal root merely because it already exists.
 
 ## Implementation outline
@@ -288,7 +288,7 @@ should not remain in the minimal root merely because it already exists.
 3. Replace `src/index.ts` wildcard exports with an explicit two-function export
    list and type-only exports.
 4. Add a compile-time public API test that imports every intended symbol from
-   `tessera`/`src/index` and uses `@ts-expect-error` or an export-key assertion
+   `tesselations`/`src/index` and uses `@ts-expect-error` or an export-key assertion
    for representative internals.
 5. Update the README library section. Keep CLI documentation unchanged.
 
@@ -322,17 +322,17 @@ Focused geometry tests should cover:
    intended product features, or should the first API expose only shape,
    dimensions, seed, partial placements, timeout, and cancellation?
     - yes let's expose that
-4. **Serialization:** Must callers parse and emit versioned Tessera board JSON?
+4. **Serialization:** Must callers parse and emit versioned Tesselations board JSON?
    If so, `parseBoard`/a serializer and document types belong in an explicit
    persistence API. They are not required for the two in-memory workflows.
     - no need
 5. **Geometry shape:** Does Umkehr want raw edge-oriented data, as recommended,
-   or a Tessera result already structurally identical to `JigsawPiece[]`? The
+   or a Tesselations result already structurally identical to `JigsawPiece[]`? The
    latter makes the first integration shorter but leaks Umkehr's unusual first
-   `PathSegment`-as-start-point encoding into Tessera.
+   `PathSegment`-as-start-point encoding into Tesselations.
     - the recommendation is fine
 6. **Coordinate normalization:** Should `PieceSet` coordinates remain in
-   Tessera's natural centered layout, or should the converter translate the
+   Tesselations's natural centered layout, or should the converter translate the
    aggregate top-left to `(0, 0)`? Returning aggregate bounds supports either,
    but choosing a canonical convention simplifies adapters and snapshots.
     - centered layout
@@ -340,12 +340,12 @@ Focused geometry tests should cover:
    bounds, or are conservative control-point bounds acceptable? Its rendering
    and interaction code uses piece bounds, so tight bounds are recommended.
     - tight please
-8. **Edge IDs:** Must IDs be stable across Tessera releases/serialization, or
+8. **Edge IDs:** Must IDs be stable across Tesselations releases/serialization, or
    only unique and reciprocal within one result? A cell-pair scheme can be made
    stable, but that stability should be promised deliberately.
     - only within a single result, not needed across results
 9. **Board-level adapter:** Which Umkehr fields should the integration derive
    from `PieceSet` (`imageSize`, `surfaceSize`, `grid`, and background), and
-   which should remain caller input? Tessera should not guess image or game
+   which should remain caller input? Tesselations should not guess image or game
    policy without an explicit requirement.
-    - tessera shouldn't literally create a JigsawBoard object, but it should return the relevant data to make creating a jigsawboard easy.
+    - tesselations shouldn't literally create a JigsawBoard object, but it should return the relevant data to make creating a jigsawboard easy.

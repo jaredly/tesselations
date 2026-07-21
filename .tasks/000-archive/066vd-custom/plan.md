@@ -2,7 +2,7 @@
 
 ## Goal
 
-Allow `tessera generate` and `tessera validate` to accept
+Allow `tesselations generate` and `tesselations validate` to accept
 `--svg <output-file> --path <path-file>`, where the path file contains SVG path
 data exported by the draw studio. The supplied geometry must replace the
 built-in edge path in SVG outlines, tile fills, and view-box calculations.
@@ -162,7 +162,7 @@ Retain all existing renderer tests, especially the default snapshot.
 
 ### 3.1 Resolve SVG inputs before command work
 
-In `src/cli/tessera.ts`, add a shared helper that examines `--svg` and `--path`
+In `src/cli/tesselations.ts`, add a shared helper that examines `--svg` and `--path`
 for `generate` and `validate`.
 
 The helper should:
@@ -224,13 +224,13 @@ Cover:
 Update `README.md` with concise examples:
 
 ```sh
-npm run tessera -- generate --width 12 --height 8 \
+npm run tesselations -- generate --width 12 --height 8 \
   --svg board.svg --path edge.path
 ```
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { renderBoardSvg } from "tessera";
+import { renderBoardSvg } from "tesselations";
 
 const pathData = await readFile("edge.path", "utf8");
 const svg = renderBoardSvg(board, { pathData });
@@ -279,4 +279,3 @@ The task is complete when:
 * `npm test` and `npm run test:draw` pass;
 * a CLI smoke test with `bug.path` produces an unclipped custom-path SVG; and
 * `bug.path` remains untracked.
-

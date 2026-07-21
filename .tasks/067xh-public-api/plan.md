@@ -1,8 +1,8 @@
-# Tessera public API implementation plan
+# Tesselations public API implementation plan
 
 ## Goal
 
-Replace Tessera's wildcard package barrel with a deliberately small public API
+Replace Tesselations's wildcard package barrel with a deliberately small public API
 that supports exactly the two required workflows:
 
 1. solve a new or partial board; and
@@ -16,7 +16,7 @@ The completed change must provide:
 * a single public `piecesFromSolvedBoard` operation with line/cubic edge paths,
   reciprocal neighbor metadata, tight bounds, and result-local edge IDs;
 * only the types required to call those functions and consume their results;
-* no runtime dependency from Tessera to `@umkehr/jigsaw`;
+* no runtime dependency from Tesselations to `@umkehr/jigsaw`;
 * a migrated Draw Studio that uses the new root API rather than removed
   `generateBoard` and `renderBoardSvg` exports; and
 * explicit tests proving both the reduced export surface and compatibility of
@@ -38,16 +38,16 @@ The research and inline answers establish the following contract:
 * Do not expose board parsing, document serialization, validation, exact
   enumeration, variety scoring, or standalone SVG rendering from the package
   root.
-* Return Tessera-owned, edge-oriented piece data rather than directly returning
+* Return Tesselations-owned, edge-oriented piece data rather than directly returning
   Umkehr `PathSegment[]` or a `JigsawBoard`.
-* Keep centers in Tessera's natural centered coordinate layout. Return
+* Keep centers in Tesselations's natural centered coordinate layout. Return
   aggregate bounds so a consumer can translate the board to a positive origin.
 * Piece bounds must use exact line/cubic extrema, not conservative control-point
   bounds.
 * Edge IDs need only be unique and reciprocal within one `PieceSet`. Do not
   promise that the same board receives identical IDs across separate calls or
   future releases.
-* Tessera should return all geometric/topological data needed to construct an
+* Tesselations should return all geometric/topological data needed to construct an
   Umkehr board, but image policy, surface behavior, background color, margins,
   and game state remain the adapter's responsibility.
 
@@ -342,11 +342,11 @@ const mask: PathSegment[] = [
 ];
 ```
 
-If importing `@umkehr/jigsaw` into Tessera tests would create an unwanted
+If importing `@umkehr/jigsaw` into Tesselations tests would create an unwanted
 workspace dependency, keep the structural fixture local here and add the true
 `satisfies JigsawPiece`/`satisfies JigsawBoard` integration assertion in the
 Umkehr repository when its adapter is implemented. Do not add Umkehr as a
-Tessera runtime dependency.
+Tesselations runtime dependency.
 
 ### Phase 2 acceptance
 
@@ -366,7 +366,7 @@ Tessera runtime dependency.
 
 Rewrite `src/index.ts` to export exactly `solveBoard`,
 `piecesFromSolvedBoard`, and their required types. Remove all 20 wildcard
-exports. Do not add a compatibility subpath or `tessera/svg` export.
+exports. Do not add a compatibility subpath or `tesselations/svg` export.
 
 The package manifest's existing `"."` export can remain unchanged because it
 already targets `dist/src/index.js` and its declarations. Inspect the emitted
@@ -397,10 +397,10 @@ Add a dedicated `test/public-api.test.ts` that:
   internals such as `search`, `normalizeOptions`, `renderBoardSvg`, and
   `enumerateBoards` are absent.
 
-### 3.3 Migrate Tessera Studio
+### 3.3 Migrate Tesselations Studio
 
 `draw/src/board-preview.ts` currently imports `generateBoard`,
-`renderBoardSvg`, and `TileShape` from `tessera`. Change it to use
+`renderBoardSvg`, and `TileShape` from `tesselations`. Change it to use
 `solveBoard`, `piecesFromSolvedBoard`, and the public types.
 
 Keep standalone SVG preview generation inside Studio as presentation logic:
@@ -412,7 +412,7 @@ Keep standalone SVG preview generation inside Studio as presentation logic:
 * keep cell, tile type, rotation, direction, color, and edge ID as data
   attributes useful for tests/debugging;
 * move or define the preview fill palette under `draw/src` rather than exposing
-  Tessera's internal `src/svg/colors.ts`; and
+  Tesselations's internal `src/svg/colors.ts`; and
 * keep output deterministic for a fixed seed and path input.
 
 Update `draw/src/board-preview.test.ts` to assert behavior of the new public
@@ -442,7 +442,7 @@ remain supported through direct internal imports.
 
 ### Phase 3 acceptance
 
-* Runtime import of `tessera` exposes exactly two function values.
+* Runtime import of `tesselations` exposes exactly two function values.
 * Root declaration users can name all supported input/output types without
   reaching into subpaths.
 * No test or Studio import requires an accidental root export.
@@ -458,7 +458,7 @@ pnpm run build
 pnpm test
 pnpm test:draw
 pnpm test:draw:e2e
-pnpm --filter tessera-studio pack:check
+pnpm --filter tesselations-studio pack:check
 pnpm pack --dry-run
 ```
 
@@ -466,10 +466,10 @@ Inspect generated artifacts in addition to command success:
 
 * `dist/src/index.js` has only the two intended runtime exports;
 * `dist/src/index.d.ts` exposes only the intended facade types/functions;
-* the Tessera dry-run tarball contains implementation files as allowed by the
+* the Tesselations dry-run tarball contains implementation files as allowed by the
   current package layout, but package consumers cannot import them through the
   export map;
-* the Studio tarball still resolves its `tessera` imports against the reduced
+* the Studio tarball still resolves its `tesselations` imports against the reduced
   root; and
 * no compiled declaration references `@umkehr/jigsaw`.
 
@@ -495,7 +495,7 @@ directly.
 
 The task is complete when:
 
-1. `tessera` has exactly two public runtime operations and the necessary
+1. `tesselations` has exactly two public runtime operations and the necessary
    structural types.
 2. `solveBoard` returns a sound discriminated union with complete solved boards
    and the agreed controls/stats.

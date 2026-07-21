@@ -348,9 +348,9 @@ custom-path fills or view-box bounds.
 Support:
 
 ```text
-tessera generate --shape square --width <n> --height <n> ...
-tessera enumerate --shape square --width <n> --height <n> ...
-tessera validate <board.json> ...
+tesselations generate --shape square --width <n> --height <n> ...
+tesselations enumerate --shape square --width <n> --height <n> ...
+tesselations validate <board.json> ...
 ```
 
 Add a strict string flag helper or equivalent validation. Generation and
@@ -490,9 +490,9 @@ npm run test:draw
 Then run CLI smoke tests for both shapes with fixed seeds:
 
 ```sh
-npm run tessera -- generate --shape hex --width 3 --height 2 --seed shape-smoke --svg /tmp/tessera-hex.svg
-npm run tessera -- generate --shape square --width 3 --height 2 --seed shape-smoke --svg /tmp/tessera-square.svg
-npm run tessera -- enumerate --shape square --width 2 --height 2 --max-solutions 5 --seed shape-enumerate
+npm run tesselations -- generate --shape hex --width 3 --height 2 --seed shape-smoke --svg /tmp/tesselations-hex.svg
+npm run tesselations -- generate --shape square --width 3 --height 2 --seed shape-smoke --svg /tmp/tesselations-square.svg
+npm run tesselations -- enumerate --shape square --width 2 --height 2 --max-solutions 5 --seed shape-enumerate
 ```
 
 Validate the generated board JSON through the CLI and confirm:

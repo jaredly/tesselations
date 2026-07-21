@@ -1,4 +1,4 @@
-# Tessera implementation log
+# Tesselations implementation log
 
 ## 2026-07-18
 

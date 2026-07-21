@@ -26,7 +26,7 @@ renderBoardSvg(board, {
 ```
 
 ```text
-tessera generate ... --svg board.svg --path red.path --blue-path blue.path
+tesselations generate ... --svg board.svg --path red.path --blue-path blue.path
 ```
 
 `--path` should retain its current meaning as the red/fundamental path. An
@@ -45,7 +45,7 @@ current red path so edits to red continue to update the default blue shape.
 
 ### Path input and normalization
 
-`src/cli/tessera.ts` supports `--path <file>` for `generate` and `validate`.
+`src/cli/tesselations.ts` supports `--path <file>` for `generate` and `validate`.
 `svgOutputOptions()`:
 
 1. reads `--svg` and `--path` with `fileFlag()`;
@@ -157,13 +157,13 @@ Then use that same selection for:
 With explicit blue data, SVG `<defs>` needs distinct IDs, for example:
 
 ```text
-tessera-edge-path-red
-tessera-edge-path-blue
+tesselations-edge-path-red
+tesselations-edge-path-blue
 ```
 
 Each `<use>` chooses its color's definition. If preserving exact default output
 is important, the renderer can retain the current single
-`tessera-edge-path` definition when `bluePathData` is absent and emit two
+`tesselations-edge-path` definition when `bluePathData` is absent and emit two
 definitions only for explicit-blue renders.
 
 Bounds must union the selected path's bounds with its matching transform. A
@@ -182,8 +182,8 @@ Add `--blue-path <file>` to the two commands that already support `--svg` and
 `--path`:
 
 ```text
-tessera validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>]
-tessera generate ... [--svg <file>] [--path <file>] [--blue-path <file>]
+tesselations validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>]
+tesselations generate ... [--svg <file>] [--path <file>] [--blue-path <file>]
 ```
 
 Recommended semantics:
@@ -347,7 +347,7 @@ and interaction verification.
   fallback reflection, or add an explicit-path transform variant.
 * `src/svg/render-board.ts`: accept/resolve blue data, select geometry by color,
   emit separate definitions, and calculate color-specific fills/bounds.
-* `src/cli/tessera.ts`: parse/read `--blue-path` and update usage.
+* `src/cli/tesselations.ts`: parse/read `--blue-path` and update usage.
 * `draw/geometry.js`: add path reflection and sign-only placement; calculate
   two-path preview bounds.
 * `draw/app.js`: active color, per-color data/history, preview definitions,

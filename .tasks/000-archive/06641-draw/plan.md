@@ -3,7 +3,7 @@
 ## Goal
 
 Build a dependency-free, no-framework web app for drawing a fundamental edge
-path and previewing that path on all eight unrotated Tessera tile types. Serve
+path and previewing that path on all eight unrotated Tesselations tile types. Serve
 the app with `Bun.serve`, update the editor and previews during pointer input,
 apply modest smoothing, and guarantee an exact A-to-B path by orienting and
 completing incomplete strokes.
@@ -387,7 +387,7 @@ Implement a restrained, work-focused interface in `draw/styles.css`:
 * ensure long imported path data wraps or scrolls inside the dialog rather than
   expanding the layout.
 
-The actual drawn Tessera geometry is the page's primary visual asset. No stock
+The actual drawn Tesselations geometry is the page's primary visual asset. No stock
 or decorative image is needed.
 
 ### Accessibility and interaction details

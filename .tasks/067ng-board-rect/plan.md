@@ -437,7 +437,7 @@ Also build the Studio browser graph if the normal Draw test command does not do
 so:
 
 ```sh
-bun build draw/index.html --outdir /tmp/tessera-board-rect-build
+bun build draw/index.html --outdir /tmp/tesselations-board-rect-build
 ```
 
 Inspect test failures for hidden assumptions about old axial/rhombus boundaries
@@ -491,4 +491,3 @@ The task is complete only when:
 * all automated suites and browser checks pass; and
 * no compatibility field, clipping behavior, or unrelated UI change has been
   introduced.
-

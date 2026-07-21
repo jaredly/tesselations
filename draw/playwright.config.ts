@@ -4,7 +4,7 @@ const port = 15176;
 
 export default defineConfig({
     testDir: './e2e',
-    outputDir: '../test-results/tessera-studio',
+    outputDir: '../test-results/tesselations-studio',
     fullyParallel: false,
     retries: 0,
     reporter: 'line',

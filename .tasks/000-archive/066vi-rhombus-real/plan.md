@@ -91,7 +91,7 @@ src/model/tile.ts           Add the two-type/four-state RHOMBUS_SYSTEM
 src/solver/constraints.ts   Normalize angle and partial-board geometry
 src/svg/geometry.ts         Add parameterized rhombus lattice geometry
 src/svg/render-board.ts     Resolve board geometry once per render
-src/cli/tessera.ts          Parse shape and --rhombus-angle/config precedence
+src/cli/tesselations.ts          Parse shape and --rhombus-angle/config precedence
 src/variety/metrics.ts      Cover the constrained two-type system
 draw/geometry.js            Add dynamic rhombus preview geometry/catalog
 draw/app.js                 Add angle state/control and shape switching
@@ -290,8 +290,8 @@ Test:
 Accept:
 
 ```text
-tessera generate --shape rhombus --rhombus-angle <degrees> ...
-tessera enumerate --shape rhombus --rhombus-angle <degrees> ...
+tesselations generate --shape rhombus --rhombus-angle <degrees> ...
+tesselations enumerate --shape rhombus --rhombus-angle <degrees> ...
 ```
 
 Config JSON accepts `rhombusAngleDegrees`; the explicit CLI flag wins. Omission

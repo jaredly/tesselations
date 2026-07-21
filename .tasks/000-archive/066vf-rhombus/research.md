@@ -85,7 +85,7 @@ The relevant dependencies are distributed across the package:
 * `src/svg/render-board.ts` uses eight fill colors, six sides, and hex adjacency
   for shared-edge ownership. The path transform itself is polygon-agnostic once
   given edge endpoints.
-* `src/cli/tessera.ts` has no shape option. `generate` and `enumerate` create hex
+* `src/cli/tesselations.ts` has no shape option. `generate` and `enumerate` create hex
   boards; `validate` can only interpret input as hex; SVG output follows that
   same implicit interpretation.
 * The public exports and README describe only hex boards, so adding squares is
@@ -166,9 +166,9 @@ arbitrary-polygon plugin API. Two named, tested system records are enough.
 Recommended command forms are:
 
 ```text
-tessera generate --shape square --width <n> --height <n> ...
-tessera enumerate --shape square --width <n> --height <n> ...
-tessera validate <board.json> ...
+tesselations generate --shape square --width <n> --height <n> ...
+tesselations enumerate --shape square --width <n> --height <n> ...
+tesselations validate <board.json> ...
 ```
 
 `--shape` should default to `hex` for generation and enumeration. The config

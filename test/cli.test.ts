@@ -14,7 +14,7 @@ interface CliResult {
   readonly stderr: string;
 }
 
-const cliPath = fileURLToPath(new URL("../src/cli/tessera.js", import.meta.url));
+const cliPath = fileURLToPath(new URL("../src/cli/tesselations.js", import.meta.url));
 
 async function runCli(args: readonly string[]): Promise<CliResult> {
   return new Promise((resolve, reject) => {
@@ -31,7 +31,7 @@ async function runCli(args: readonly string[]): Promise<CliResult> {
 }
 
 async function temporaryDirectory(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "tessera-svg-test-"));
+  return mkdtemp(join(tmpdir(), "tesselations-svg-test-"));
 }
 
 function fillStart(svg: string, index: number): readonly [number, number] {
@@ -109,7 +109,7 @@ test("generate --svg --path uses studio path data and preserves JSON stdout", as
     const json = JSON.parse(result.stdout) as Record<string, unknown>;
     assert.equal(json["status"], "solved");
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, /<path id="tessera-edge-path"/);
+    assert.match(svg, /<path id="tesselations-edge-path"/);
     assert.ok(!svg.includes(`d="${fundamentalPath}"`));
     assert.match(svg, /data-tile-fill="true"/);
   } finally {
@@ -132,9 +132,9 @@ test("generate --svg --path --blue-path emits independent edge definitions", asy
     assert.equal(result.code, 0, result.stderr);
     assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["status"], "solved");
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, /id="tessera-edge-path-red"/);
-    assert.match(svg, /id="tessera-edge-path-blue"/);
-    assert.match(svg, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
+    assert.match(svg, /id="tesselations-edge-path-red"/);
+    assert.match(svg, /id="tesselations-edge-path-blue"/);
+    assert.match(svg, /href="#tesselations-edge-path-blue"[^>]+data-color="blue"/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -158,8 +158,8 @@ test("validate accepts --blue-path without --path and retains validation status"
     assert.equal(result.code, 1);
     assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["valid"], false);
     const svg = await readFile(svgPath, "utf8");
-    assert.match(svg, new RegExp(`<path id="tessera-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
-    assert.match(svg, /id="tessera-edge-path-blue"/);
+    assert.match(svg, new RegExp(`<path id="tesselations-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
+    assert.match(svg, /id="tesselations-edge-path-blue"/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

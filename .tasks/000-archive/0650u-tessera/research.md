@@ -1,4 +1,4 @@
-# Tessera tiling research
+# Tesselations tiling research
 
 ## Short answer
 
@@ -8,7 +8,7 @@ Yes, under the natural assumptions that:
 2. tiles may be rotated in multiples of 60 degrees; and
 3. two touching arrows match when they point in the same physical direction.
 
-In fact, Tessera has a small periodic tiling, so producing a valid tiling of the
+In fact, Tesselations has a small periodic tiling, so producing a valid tiling of the
 whole plane does not require greedy search. A generator can repeat a 2 by 2
 motif and return the tile and rotation at any hex-grid coordinate in constant
 time.
@@ -93,16 +93,16 @@ Care is needed with negative coordinates: use a mathematical modulo operation
 whose result is always `0` or `1`.
 
 This proves existence, but it does **not** prove that every tile type occurs in
-some tiling, that arbitrary partial tilings can be extended, or that Tessera has
+some tiling, that arbitrary partial tilings can be extended, or that Tesselations has
 nonperiodic tilings.
 
 ## Why this is a known problem
 
 Classical Wang tiles are oriented squares with labeled edges; neighboring labels
 must match. Replacing the square grid with the regular hexagon grid and treating
-`(color, arrow direction)` as the edge label gives exactly the Tessera local
+`(color, arrow direction)` as the edge label gives exactly the Tesselations local
 constraint. A concrete hexagonal Wang-tiling implementation even exposes the
-problem as satisfiability instances, although Tessera's arrow reversal convention
+problem as satisfiability instances, although Tesselations's arrow reversal convention
 needs to be encoded in its compatibility table ([Wolfram Function Repository](https://resources.wolframcloud.com/FunctionRepository/resources/GenerateHexagonalWangTiling/)).
 
 The general infinite-plane Wang **domino problem** is undecidable: no algorithm
@@ -111,7 +111,7 @@ remain ordinary finite constraint problems, and periodic solutions can be found
 by solving a finite region with wraparound constraints. Jeandel and Vanier give
 a useful summary of the definitions, the undecidability result, the compactness
 argument, and enumeration of periodic motifs ([course notes, PDF](https://www.lacl.fr/~pvanier/rech/cirm.pdf)). This general negative result is not an
-obstacle for Tessera because the explicit motif above is already a certificate.
+obstacle for Tesselations because the explicit motif above is already a certificate.
 
 Marked hexagons with direction matching are also established objects in
 aperiodic-tiling research. Socolar and Taylor use local markings on a regular
@@ -120,7 +120,7 @@ hexagon to force a hierarchical, nonperiodic structure
 hexagons whose coincident edge arrows point in the same direction
 ([Baake, Gahler, and Grimm](https://pmc.ncbi.nlm.nih.gov/articles/PMC5406916/)).
 Those systems show that similar-looking local rules can support rich behavior,
-but their conclusions do not automatically transfer to Tessera's eight tiles.
+but their conclusions do not automatically transfer to Tesselations's eight tiles.
 
 ## Practical generation algorithms
 
@@ -162,7 +162,7 @@ with few possibilities, assign a state, and propagate removals. A contradiction
 requires restart or backtracking; plain WFC does not guarantee success
 ([reference implementation and explanation](https://github.com/mxgmn/WaveFunctionCollapse)).
 
-For Tessera, a robust implementation would use arc consistency plus chronological
+For Tesselations, a robust implementation would use arc consistency plus chronological
 or conflict-directed backtracking. Seed it with a boundary known to extend, such
 as part of the periodic construction, or solve overlapping chunks while freezing
 only an overlap whose extendibility the next solve has confirmed.
@@ -186,7 +186,7 @@ transducer viewpoint is surveyed in the bounded-Wang-tiling paper above.
 * **A nonperiodic output** merely lacks a chosen period; it may come from a tile
   set that also permits periodic tilings.
 * **An aperiodic tile set** permits plane tilings but forbids every periodic one.
-  Tessera is not aperiodic because the motif above is periodic.
+  Tesselations is not aperiodic because the motif above is periodic.
 * **Random-looking** is a distributional/game-design goal, not a consequence of
   tileability.
 
@@ -238,4 +238,3 @@ the mathematical matching rules from the desired output distribution.
    arrows following the A-to-D direction on both colored three-edge routes. The
    production tile artwork should be converted to the formal six-label table and
    checked against this convention.
-

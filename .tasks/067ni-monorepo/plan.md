@@ -6,12 +6,12 @@ Convert the repository into a two-package pnpm workspace without moving or
 converting the existing source trees:
 
 ```text
-./                    # private package: tessera
+./                    # private package: tesselations
   src/
   test/
   package.json
   tsconfig.json
-  draw/               # private package: tessera-studio
+  draw/               # private package: tesselations-studio
     package.json
     *.js
     *.test.js
@@ -22,26 +22,26 @@ pnpm-lock.yaml
 ```
 
 The completed change must make the package boundary real: Studio depends on
-`tessera` through the workspace protocol and consumes its public export rather
+`tesselations` through the workspace protocol and consumes its public export rather
 than importing root source internals. The repository must use pnpm as its only
 package manager, preserve the current behavior of root commands, and limit the
-future Tessera package contents with an npm publication allowlist.
+future Tesselations package contents with an npm publication allowlist.
 
 ## Settled decisions
 
 The research and inline answers establish this contract:
 
-* Keep the `tessera` package at the repository root. `src/`, `test/`,
+* Keep the `tesselations` package at the repository root. `src/`, `test/`,
   `tsconfig.json`, and `README.md` do not move.
 * Keep the Studio package in `draw/`; do not move it under `packages/`.
 * Use pnpm as the authoritative package manager and remove `package-lock.json`.
-* Keep both packages private for now. This task makes Tessera structurally
+* Keep both packages private for now. This task makes Tesselations structurally
   ready for publication but does not enable publishing.
-* Keep the current root command behavior: `pnpm test` tests Tessera only,
-  `pnpm test:draw` tests Studio, `pnpm draw` starts Studio, and `pnpm tessera`
+* Keep the current root command behavior: `pnpm test` tests Tesselations only,
+  `pnpm test:draw` tests Studio, `pnpm draw` starts Studio, and `pnpm tesselations`
   runs the CLI.
 * Use a `files` allowlist to exclude compiled tests and repository-only files
-  from the eventual Tessera package.
+  from the eventual Tesselations package.
 * Do not choose or add a license in this task.
 * Keep Studio's current Bun server, tests, JavaScript, HTML, and CSS unchanged
   except for imports and test assertions required by the package boundary.
@@ -50,17 +50,17 @@ The research and inline answers establish this contract:
 
 ## Package contracts
 
-### `tessera`
+### `tesselations`
 
-The root remains package `tessera` at version `0.1.0` with `private: true` and
+The root remains package `tesselations` at version `0.1.0` with `private: true` and
 `type: module`.
 
 Its package surface remains:
 
 ```text
-package import: tessera              -> dist/src/index.js
+package import: tesselations              -> dist/src/index.js
 type declarations                    -> dist/src/index.d.ts
-CLI bin: tessera                     -> dist/src/cli/tessera.js
+CLI bin: tesselations                     -> dist/src/cli/tesselations.js
 published files                      -> dist/src/** plus standard npm metadata
 ```
 
@@ -71,13 +71,13 @@ both stated in the manifest. Keep the existing CLI bin path.
 Dosido is development tooling and must live in root `devDependencies`, not
 runtime `dependencies`.
 
-### `tessera-studio`
+### `tesselations-studio`
 
-`draw/package.json` defines private package `tessera-studio` at version `0.1.0`
+`draw/package.json` defines private package `tesselations-studio` at version `0.1.0`
 with `type: module` and:
 
 ```text
-dependency: tessera -> workspace:*
+dependency: tesselations -> workspace:*
 dev script          -> bun --hot server.js
 test script         -> bun test geometry.test.js path-data.test.js board-preview.test.js
 ```
@@ -91,16 +91,16 @@ later distribution contract.
 Preserve the existing root commands while switching their package-manager
 invocations from npm to pnpm:
 
-* `build`: compile Tessera with the root `tsconfig.json`.
-* `test`: run the Tessera build, then its compiled Node test suite only.
-* `draw`: build Tessera, then delegate to `tessera-studio`'s `dev` script.
-* `test:draw`: build Tessera, then delegate to `tessera-studio`'s `test` script.
-* `tessera`: build Tessera silently, then execute the compiled CLI.
-* `prepack`: build Tessera so future pack operations cannot package stale or
+* `build`: compile Tesselations with the root `tsconfig.json`.
+* `test`: run the Tesselations build, then its compiled Node test suite only.
+* `draw`: build Tesselations, then delegate to `tesselations-studio`'s `dev` script.
+* `test:draw`: build Tesselations, then delegate to `tesselations-studio`'s `test` script.
+* `tesselations`: build Tesselations silently, then execute the compiled CLI.
+* `prepack`: build Tesselations so future pack operations cannot package stale or
   missing library output.
 
 Building first in `draw` and `test:draw` is required once Studio imports the
-bare `tessera` package: the workspace link resolves the package export at
+bare `tesselations` package: the workspace link resolves the package export at
 `dist/src/index.js`, not the TypeScript files under `src/`.
 
 Do not make `build` or `test` recursively invoke every workspace package. The
@@ -121,12 +121,12 @@ resolves a different exact version during implementation; in that case use the
 version that actually generates the committed lockfile.
 
 Do not run Dosido `workspace init-package`: its dry run moves the root library
-to `packages/tessera` and does not produce the settled directory layout.
+to `packages/tesselations` and does not produce the settled directory layout.
 
 ### 1.2 Create the Studio manifest
 
 Add `draw/package.json` with the package contract above. The manifest should
-own Studio's existing Bun commands and declare `tessera: workspace:*` as a
+own Studio's existing Bun commands and declare `tesselations: workspace:*` as a
 runtime dependency because `board-preview.js` calls the library at runtime.
 
 Do not add dependencies that belong to the future React conversion.
@@ -152,24 +152,24 @@ without making accidental publication possible.
 
 ### Phase 1 acceptance
 
-* `pnpm list -r --depth -1` reports exactly the root `tessera` package and the
-  nested `tessera-studio` package.
-* Studio has one `workspace:*` edge to Tessera.
+* `pnpm list -r --depth -1` reports exactly the root `tesselations` package and the
+  nested `tesselations-studio` package.
+* Studio has one `workspace:*` edge to Tesselations.
 * Both manifests remain private.
 * No application, test, source, HTML, or CSS file has moved.
 
 ## Phase 2: Enforce the package boundary
 
-### 2.1 Route Studio production imports through Tessera
+### 2.1 Route Studio production imports through Tesselations
 
 Change `draw/board-preview.js` from two relative imports into `../src/...` to
 one public package import:
 
 ```js
-import { generateBoard, renderBoardSvg } from "tessera";
+import { generateBoard, renderBoardSvg } from "tesselations";
 ```
 
-Both names are already exported from `src/index.ts`; do not add new Tessera
+Both names are already exported from `src/index.ts`; do not add new Tesselations
 exports or subpath exports for this change.
 
 ### 2.2 Remove the test-only private import
@@ -197,7 +197,7 @@ dosido workspace graph . --folders draw --dry-run --json
 
 The first command must report no incoming edges from `draw/` into `src/`.
 Review the graph result to confirm Studio's library dependency is represented
-as the package edge `tessera`, with none of the three original
+as the package edge `tesselations`, with none of the three original
 source-package-remainder blockers.
 
 Do not force `workspace extract`: it requires a TS entry and would move files,
@@ -206,10 +206,10 @@ neither of which matches the settled package.
 ### Phase 2 acceptance
 
 * `rg` finds no `../src` import anywhere under `draw/`.
-* Studio production code imports Tessera only from `"tessera"`.
-* Tessera imports nothing from Studio.
+* Studio production code imports Tesselations only from `"tesselations"`.
+* Tesselations imports nothing from Studio.
 * Dosido reports no Draw-to-source remainder edges.
-* The public exports of Tessera have not been widened for Studio tests.
+* The public exports of Tesselations have not been widened for Studio tests.
 
 ## Phase 3: Standardize pnpm and regenerate dependency state
 
@@ -219,7 +219,7 @@ Delete `package-lock.json`. Do not retain or regenerate an npm lockfile after
 this point.
 
 Update all root manifest scripts to use `pnpm` where one script invokes
-another. Delegation to Studio must use `pnpm --filter tessera-studio ...` so
+another. Delegation to Studio must use `pnpm --filter tesselations-studio ...` so
 commands execute with `draw/` as the package working directory.
 
 ### 3.2 Regenerate the pnpm lockfile
@@ -231,7 +231,7 @@ Run `pnpm install` from the repository root after both manifests and
 Inspect the lockfile rather than assuming the install did the right thing:
 
 * importers must include both `.` and `draw`;
-* the `draw` importer must contain `tessera` with `workspace:*`/workspace link
+* the `draw` importer must contain `tesselations` with `workspace:*`/workspace link
   resolution;
 * the root importer must classify Dosido under `devDependencies`; and
 * there must be no unintended React or Vite dependencies.
@@ -277,14 +277,14 @@ pnpm install
 pnpm test
 ```
 
-Convert all CLI examples from `npm run tessera -- ...` to the equivalent pnpm
+Convert all CLI examples from `npm run tesselations -- ...` to the equivalent pnpm
 form. Confirm argument forwarding works with the chosen spelling rather than
 performing a blind textual replacement.
 
 ### 4.2 Document the current Studio commands
 
 Add a concise Studio development section that identifies `draw/` as the
-private `tessera-studio` workspace package and documents the root entry points:
+private `tesselations-studio` workspace package and documents the root entry points:
 
 ```sh
 pnpm draw
@@ -297,14 +297,14 @@ or a reusable Studio import before those exist.
 ### 4.3 Keep publication claims accurate
 
 Do not claim the packages are published or ready to publish immediately.
-Tessera remains private and has no settled license. Documentation may describe
+Tesselations remains private and has no settled license. Documentation may describe
 the workspace layout, but release instructions and registry metadata remain
 out of scope.
 
 ### Phase 4 acceptance
 
 * README setup and command examples use pnpm consistently.
-* The documented Tessera and Studio commands match actual root scripts.
+* The documented Tesselations and Studio commands match actual root scripts.
 * No npm install/run instructions remain unless they specifically describe an
   npm registry inspection command.
 
@@ -323,12 +323,12 @@ pnpm test:draw
 ```
 
 Also test `pnpm test:draw` starting with no `dist/`; its root wrapper must build
-Tessera before Bun resolves the workspace package.
+Tesselations before Bun resolves the workspace package.
 
 Expected behavior:
 
 * `pnpm test` runs the compiled Node tests and does not invoke Studio tests;
-* `pnpm test:draw` builds Tessera, then runs the three existing Bun test files;
+* `pnpm test:draw` builds Tesselations, then runs the three existing Bun test files;
 * all existing test assertions remain green; and
 * no Draw file requires direct TypeScript source resolution across the package
   boundary.
@@ -339,12 +339,12 @@ Run a small deterministic command through the preserved root wrapper, for
 example:
 
 ```sh
-pnpm tessera generate --width 2 --height 2 --seed monorepo-smoke
+pnpm tesselations generate --width 2 --height 2 --seed monorepo-smoke
 ```
 
 Confirm it exits successfully, emits valid JSON, identifies the supplied seed,
 and contains a four-cell board. Also verify the executable target named by
-`bin.tessera` exists after the build.
+`bin.tesselations` exists after the build.
 
 ### 5.3 Smoke-test Studio development
 
@@ -359,7 +359,7 @@ No visual redesign or screenshot baseline is required because the task does
 not alter Studio UI or styling. A browser smoke test remains useful because
 the changed bare package import must bundle correctly in Bun's browser path.
 
-### 5.4 Inspect the future Tessera package
+### 5.4 Inspect the future Tesselations package
 
 Run `npm pack --dry-run --json` or pnpm's equivalent from the root and inspect
 the reported file list. The package should contain:
@@ -391,10 +391,10 @@ public exports, and tests.
 
 ### Phase 5 acceptance
 
-* A clean frozen install, Tessera build/test, and Studio test all pass.
+* A clean frozen install, Tesselations build/test, and Studio test all pass.
 * Root command behavior matches the pre-migration contract.
 * The CLI and Studio server both work through root pnpm commands.
-* Pack inspection includes only the intended Tessera runtime/declaration tree
+* Pack inspection includes only the intended Tesselations runtime/declaration tree
   and standard metadata.
 * Dosido and text searches show a one-way package dependency with no relative
   source-boundary imports.
@@ -404,11 +404,11 @@ public exports, and tests.
 
 ```text
 pnpm-workspace.yaml           create workspace membership
-draw/package.json             create tessera-studio package contract
+draw/package.json             create tesselations-studio package contract
 package.json                  pnpm, exports/types, files, scripts, dev tooling
 pnpm-lock.yaml                regenerate for both workspace importers
 package-lock.json             delete; pnpm is authoritative
-draw/board-preview.js         import public tessera package
+draw/board-preview.js         import public tesselations package
 draw/board-preview.test.js    remove private palette import/assertion
 README.md                     pnpm and Studio workspace commands
 ```
@@ -423,9 +423,9 @@ The following are explicitly outside this task:
 
 * moving either package under a `packages/` directory;
 * converting Studio to React, Vite, or TypeScript;
-* defining or publishing a reusable `tessera-studio` package entry;
+* defining or publishing a reusable `tesselations-studio` package entry;
 * removing either package's private guard;
 * selecting a license or adding release metadata;
-* changing Tessera's `dist/src` output layout or splitting its test tsconfig;
+* changing Tesselations's `dist/src` output layout or splitting its test tsconfig;
 * publishing either package; and
 * unrelated source, solver, renderer, or UI changes.

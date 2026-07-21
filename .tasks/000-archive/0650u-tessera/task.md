@@ -1,4 +1,4 @@
-Tessera is a tiling game where there are 8 different kinds of hexagonal tiles.
+Tesselations is a tiling game where there are 8 different kinds of hexagonal tiles.
 
 Each side of a tile has a direction (arrow pointing from one point to the other, or the reverse)
 and color (red or blue)

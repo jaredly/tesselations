@@ -1,31 +1,19 @@
-# Tessera
+# Tesselations
 
-TypeScript tools for validating, generating, and enumerating Tessera hex,
-square, and rhombus tile boards.
+Play with escher-style tesselations with hexagon, square, and rhombus fundamental tiles.
 
-## Rules
+This package was inspired by the game "Tessera" (also "Busy Beetles") which has 6 different
+"beetles" that can be joined together based on their edge (leg or head) profiles.
 
-Boards store a dense row-major `width * height` cell array. Hex boards use a
-flat-top, odd-column-down offset region: odd columns sit half a hex lower than
-even columns, producing a staggered rectangular footprint with unconstrained
-exterior edges. Each of their eight three-bit tile types may be rotated in
-60-degree steps. Square boards are orthogonal grids with four two-bit tile
-types and 90-degree rotations. Adjacent edges match when their colors agree and
-their arrows point in the same physical direction.
+I took that idea and first made an algorithm to represent those beetles and their joining rules,
+and then made a visual playground for trying out different edge profiles, without changing
+the pairing rules of each of the tile types. (note that Tessera has only 6 of the 8 possible
+tiles given the edge profile & pairing rules, while Busy Beetles has all 8).
 
-Rhombus boards use a configurable interior angle and stagger rows by whole
-translation-lattice cells to keep cumulative horizontal shear bounded. Their
-stepped footprint remains edge-to-edge at every adjacency. They use two
-complementary tile types and two rotations: `0` means 0 degrees and `1` means
-180 degrees. Every adjacency forces the complementary type and rotation, so
-each connected component is a checkerboard after its first cell is chosen. The
-stored edge arrays in `[AB, BC, CD, DA]` order are `[red +, red -, blue +,
-blue -]` and its arrow complement.
+I then extended the concept to the square and rhombus domains.
 
-Reflections are not represented as additional states because they are redundant
-with the complete catalogs modulo tile type and rotation.
-
-Board dimensions are currently capped at `20 x 20`.
+This package works in concert with tesselations-studio to enable my jigsaw puzzle game (tba)
+to use beetle (or other) tesselations as the puzzle pieces.
 
 ## Setup
 
@@ -36,7 +24,7 @@ pnpm test
 
 ## Studio
 
-The Draw Studio is the React/Vite `tessera-studio` workspace package in
+The Draw Studio is the React/Vite `tesselations-studio` workspace package in
 `draw/`. Start its Vite development server or run its tests through the root
 commands:
 
@@ -50,16 +38,16 @@ The package exports a controlled React component and a separate stylesheet:
 
 ```tsx
 import { useState } from "react";
-import { TesseraStudio, type TesseraStudioPaths } from "tessera-studio";
-import "tessera-studio/styles.css";
+import { TesselationsStudio, type TesselationsStudioPaths } from "tesselations-studio";
+import "tesselations-studio/styles.css";
 
-const initialPaths: TesseraStudioPaths = {
+const initialPaths: TesselationsStudioPaths = {
   red: "M 0 0 C .2 -.3 .8 -.3 1 0",
 };
 
 export function PathEditor() {
   const [paths, setPaths] = useState(initialPaths);
-  return <TesseraStudio value={paths} onChange={setPaths} />;
+  return <TesselationsStudio value={paths} onChange={setPaths} />;
 }
 ```
 
@@ -72,45 +60,45 @@ value and returns to reflection.
 Build and generate a board:
 
 ```sh
-pnpm tessera generate --width 12 --height 8 --seed example
+pnpm tesselations generate --width 12 --height 8 --seed example
 ```
 
 Generate a square board:
 
 ```sh
-pnpm tessera generate --shape square --width 12 --height 8 --seed example
+pnpm tesselations generate --shape square --width 12 --height 8 --seed example
 ```
 
 Generate a 72.5-degree rhombus board:
 
 ```sh
-pnpm tessera generate --shape rhombus --rhombus-angle 72.5 \
+pnpm tesselations generate --shape rhombus --rhombus-angle 72.5 \
   --width 12 --height 8 --seed example
 ```
 
 Generate several candidates and return the highest-scoring one:
 
 ```sh
-pnpm tessera generate --width 20 --height 20 --seed example --candidates 10
+pnpm tesselations generate --width 20 --height 20 --seed example --candidates 10
 ```
 
 Complete a partial board:
 
 ```sh
-pnpm tessera generate --width 12 --height 8 --partial partial-board.json
+pnpm tesselations generate --width 12 --height 8 --partial partial-board.json
 ```
 
 Validate serialized board JSON:
 
 ```sh
-pnpm tessera validate board.json --require-complete
+pnpm tesselations validate board.json --require-complete
 ```
 
 Render a generated or validated board with SVG path data exported by the draw
 studio:
 
 ```sh
-pnpm tessera generate --width 12 --height 8 \
+pnpm tesselations generate --width 12 --height 8 \
   --svg board.svg --path red.path --blue-path blue.path
 ```
 
@@ -124,7 +112,7 @@ red and blue border strokes instead. The flag requires `--svg`.
 Enumerate solutions as NDJSON, followed by a summary record:
 
 ```sh
-pnpm tessera enumerate --width 2 --height 2 --max-solutions 100 --seed example
+pnpm tesselations enumerate --width 2 --height 2 --max-solutions 100 --seed example
 ```
 
 Generation accepts `--config options.json`. Explicit CLI dimensions, seed,
@@ -146,7 +134,7 @@ former parallelogram interpretation is not retained as a compatibility mode.
 import {
   piecesFromSolvedBoard,
   solveBoard,
-} from "tessera";
+} from "tesselations";
 
 const result = solveBoard({
   shape: "rhombus",
@@ -199,7 +187,7 @@ are normalized onto each tile edge, matching the draw studio's `(0,0)` to
 authored blue geometry. If `bluePathData` is omitted, blue edges use reflected
 red geometry. An optional positive `sideLength` scales the complete result.
 
-Piece centers remain in Tessera's natural centered coordinate system. Edge
+Piece centers remain in Tesselations's natural centered coordinate system. Edge
 points and piece bounds are local to their piece center; `PieceSet.bounds` is
 the tight aggregate bound in the shared coordinate system. Translate every
 center by `(-bounds.left, -bounds.top)` when a consumer needs a positive image
@@ -210,7 +198,7 @@ direction, neighbor, and `edgeId` metadata. Both owners of a shared physical
 edge receive the same ID within one result. IDs are not stable identifiers
 across separate calls or releases.
 
-An `@umkehr/jigsaw` mask can be created without coupling Tessera to that
+An `@umkehr/jigsaw` mask can be created without coupling Tesselations to that
 package:
 
 ```ts

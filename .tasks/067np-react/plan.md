@@ -6,14 +6,14 @@ Convert `draw/` from a Bun-served imperative DOM application into a
 TypeScript React package built with Vite. The package must provide:
 
 * a standalone development app at the existing `pnpm draw` workflow;
-* a publishable `TesseraStudio` React component;
+* a publishable `TesselationsStudio` React component;
 * a controlled path-data API;
-* an explicit `tessera-studio/styles.css` export;
+* an explicit `tesselations-studio/styles.css` export;
 * Vitest unit/component coverage and Playwright browser coverage; and
 * behavior and visual parity with the current Studio.
 
-The completed monorepo structure remains in place: the root is the `tessera`
-package and `draw/` is the `tessera-studio` workspace package. Bun is removed
+The completed monorepo structure remains in place: the root is the `tesselations`
+package and `draw/` is the `tesselations-studio` workspace package. Bun is removed
 from the Studio runtime and test workflows, and `draw/server.js` is deleted.
 
 ## Target public contract
@@ -21,18 +21,18 @@ from the Studio runtime and test workflows, and `draw/server.js` is deleted.
 Define and export a small controlled API from `draw/src/index.ts`:
 
 ```ts
-export interface TesseraStudioPaths {
+export interface TesselationsStudioPaths {
   readonly red: string;
   readonly blue?: string;
 }
 
-export interface TesseraStudioProps {
-  readonly value: TesseraStudioPaths;
-  readonly onChange: (value: TesseraStudioPaths) => void;
+export interface TesselationsStudioProps {
+  readonly value: TesselationsStudioPaths;
+  readonly onChange: (value: TesselationsStudioPaths) => void;
   readonly className?: string;
 }
 
-export function TesseraStudio(props: TesseraStudioProps): React.ReactElement;
+export function TesselationsStudio(props: TesselationsStudioProps): React.ReactElement;
 ```
 
 Contract details:
@@ -71,7 +71,7 @@ draw/
       PathEditor.tsx
       TilePreviews.tsx
     App.tsx
-    TesseraStudio.tsx
+    TesselationsStudio.tsx
     board-preview.test.ts
     board-preview.ts
     geometry.test.ts
@@ -108,7 +108,7 @@ Update `draw/package.json` for a Vite/React library plus standalone dev app:
   at built JavaScript/declarations;
 * export `./styles.css` from `dist/styles.css`;
 * mark CSS in `sideEffects` so consumers do not tree-shake it accidentally;
-* retain `tessera: workspace:*` as a runtime dependency and externalize it
+* retain `tesselations: workspace:*` as a runtime dependency and externalize it
   from the Studio bundle;
 * declare React as a peer dependency suitable for React 18 and newer;
 * add React/React DOM locally for the standalone app and tests;
@@ -146,7 +146,7 @@ Add a build-specific config that emits declarations for the public library
 entry and excludes tests, the standalone entry, and Playwright files.
 
 Configure Vite library mode with `src/index.ts` as the entry, ES module output,
-and `react`, `react/jsx-runtime`, `react-dom`, and `tessera` externalized. Give
+and `react`, `react/jsx-runtime`, `react-dom`, and `tesselations` externalized. Give
 the emitted CSS the stable name `styles.css`. The same Vite config can serve
 `index.html` during development because library settings only affect builds.
 If Vite cannot cleanly support both in one config, use a small mode/command
@@ -159,7 +159,7 @@ Reduce `draw/index.html` to document metadata, a `#root`, and
 
 * `src/main.tsx`, which calls `createRoot` and renders only the standalone app;
 * `src/App.tsx`, which owns a controlled path value in local state and passes
-  it to `TesseraStudio`; and
+  it to `TesselationsStudio`; and
 * `src/standalone.css` for `body` and page-level defaults that should not leak
   into library consumers.
 
@@ -182,9 +182,9 @@ readonly constants and discriminated unions where they help TypeScript prove
 the existing command-kind branches.
 
 Change `board-preview.ts` to import `generateBoard` and `renderBoardSvg` from
-the public `tessera` package entry rather than `../src/...`. Remove the test's
+the public `tesselations` package entry rather than `../src/...`. Remove the test's
 private `colors.ts` import by asserting valid rendered output through the
-public result, unless `colors` has intentionally become part of Tessera's
+public result, unless `colors` has intentionally become part of Tesselations's
 public API.
 
 Migrate tests from `bun:test` to Vitest. Replace Bun-only matchers such as
@@ -230,7 +230,7 @@ scheduled animation-frame IDs outside the reducer in refs.
 
 ## Phase 4: Render the UI declaratively
 
-Create `TesseraStudio.tsx` and translate the existing HTML without redesigning
+Create `TesselationsStudio.tsx` and translate the existing HTML without redesigning
 it. Preserve text, accessible labels, semantic groups, native controls,
 dialogs, SVG view boxes, and existing CSS class names unless React requires a
 targeted adjustment.
@@ -255,7 +255,7 @@ states, labels, and captions from React state/selectors. Remove the old
 `previewSvgs` mutation paths rather than invoking them from effects.
 
 Move `styles.css` into `src/styles.css`, scope reusable component rules below a
-stable `.tessera-studio` root, and remove `body`/`:root` ownership from the
+stable `.tesselations-studio` root, and remove `body`/`:root` ownership from the
 published stylesheet. Put standalone-only globals in `standalone.css`. Check
 that existing desktop/mobile breakpoints still work after scoping.
 
@@ -308,7 +308,7 @@ Generate the 10-by-10 preview from a snapshot of the current controlled paths,
 shape, and rhombus angle. Keep regeneration deterministic for a retained seed
 and create a new seed only when requested.
 
-Render Tessera's internally generated SVG in one isolated preview element. A
+Render Tesselations's internally generated SVG in one isolated preview element. A
 scoped `dangerouslySetInnerHTML` is acceptable because the input path is parsed
 and normalized before generation; do not insert raw textarea content.
 
@@ -381,7 +381,7 @@ resolve.
 Run all of the following from a clean workspace dependency state:
 
 1. `pnpm install --frozen-lockfile`
-2. Root Tessera build and Node tests.
+2. Root Tesselations build and Node tests.
 3. Studio typecheck.
 4. Studio Vitest suites.
 5. Studio Vite library build.
@@ -391,9 +391,9 @@ Run all of the following from a clean workspace dependency state:
 
 Inspect the built package to confirm:
 
-* its JavaScript does not bundle React, React DOM, or Tessera;
+* its JavaScript does not bundle React, React DOM, or Tesselations;
 * declarations expose only supported public types;
-* `tessera-studio` and `tessera-studio/styles.css` resolve from a packed
+* `tesselations-studio` and `tesselations-studio/styles.css` resolve from a packed
   consumer fixture;
 * importing the library has no document-level side effects; and
 * two component instances can mount and unmount without leaked listeners,
@@ -405,5 +405,5 @@ The task is complete when the Studio has no Bun runtime/test dependency, the
 standalone Vite app preserves current behavior, the controlled component and
 stylesheet work from the built package, all existing geometry/path/preview
 tests pass under Vitest, high-risk interactions pass in Playwright, root
-Tessera tests remain green, and the README describes the new development and
+Tesselations tests remain green, and the README describes the new development and
 consumer workflows.

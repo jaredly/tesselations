@@ -6,12 +6,12 @@ The least disruptive interpretation of this task is a pnpm workspace with two
 packages while preserving the current directories:
 
 ```text
-./                    # package: tessera
+./                    # package: tesselations
   src/
   test/
   package.json
   tsconfig.json
-  draw/               # package: tessera-studio
+  draw/               # package: tesselations-studio
     package.json
     app.js
     board-preview.js
@@ -20,41 +20,41 @@ pnpm-workspace.yaml
 pnpm-lock.yaml
 ```
 
-The workspace root can also be the publishable `tessera` package; pnpm does not
+The workspace root can also be the publishable `tesselations` package; pnpm does not
 require every package to live below `packages/`. This keeps `src/` as the
-library source and makes the existing `draw/` directory the `tessera-studio`
+library source and makes the existing `draw/` directory the `tesselations-studio`
 package without converting, renaming, or reorganizing its application files.
 It also agrees with the follow-up React research, which assumes the Studio
 package remains at `draw/`.
 
-`tessera-studio` should depend on `tessera` through `workspace:*`, and its two
-production imports should go through the public `tessera` entry point rather
+`tesselations-studio` should depend on `tesselations` through `workspace:*`, and its two
+production imports should go through the public `tesselations` entry point rather
 than reaching into `../src`. The remaining private import is test-only and
-should be removed from the assertion rather than expanding Tessera's public API
+should be removed from the assertion rather than expanding Tesselations's public API
 solely for a Studio test.
 
 Dosido should be used to analyze and verify the package boundary. Its current
 workspace commands do not directly create a package manifest inside an
 existing non-TypeScript application directory. In particular,
 `workspace init-package` implements a different layout by moving the current
-library to `packages/tessera`, while `workspace extract` requires the source
+library to `packages/tesselations`, while `workspace extract` requires the source
 folder to have an `index.ts` or `index.tsx`. The implementation should not add a
 fake TypeScript entry or move `draw/` merely to make it fit that command.
 
 ## Current repository state
 
 The root `package.json` currently describes one private package named
-`tessera`:
+`tesselations`:
 
 * `src/index.ts` is the single library export.
-* `src/cli/tessera.ts` is emitted as `dist/src/cli/tessera.js` and exposed by
-  the `tessera` bin.
+* `src/cli/tesselations.ts` is emitted as `dist/src/cli/tesselations.js` and exposed by
+  the `tesselations` bin.
 * `test/**/*.ts` is compiled into `dist/test` by the same TypeScript project.
 * root scripts build and test the library and directly run the Draw app/tests.
 * the Draw app uses Bun for its development server and tests.
 * the repository now has both `package-lock.json` and `pnpm-lock.yaml`.
 * `dosido` 1.1.1 is currently in the root runtime `dependencies`, even though
-  it is a repository refactoring tool rather than a Tessera runtime dependency.
+  it is a repository refactoring tool rather than a Tesselations runtime dependency.
 
 There is no `pnpm-workspace.yaml`, package-manager declaration, npm `files`
 allowlist, license file, or package-specific manifest under `draw/`.
@@ -63,7 +63,7 @@ The current package is not publish-ready as-is. `npm pack --dry-run` includes
 242 entries and about 1.3 MB unpacked, including `.tasks/`, Draw sources,
 TypeScript sources, compiled tests, and source maps. A monorepo boundary alone
 does not prevent these files from being published because the root is also the
-`tessera` package. The Tessera manifest needs an explicit publication allowlist
+`tesselations` package. The Tesselations manifest needs an explicit publication allowlist
 or an equivalent npm ignore policy.
 
 ## Existing cross-package dependencies
@@ -76,7 +76,7 @@ draw/board-preview.js -> src/svg/render-board.ts
 ```
 
 Both `generateBoard` and `renderBoardSvg` are already exported from
-`src/index.ts`, so `draw/board-preview.js` can import them from `tessera` without
+`src/index.ts`, so `draw/board-preview.js` can import them from `tesselations` without
 changing its behavior.
 
 One Studio test imports an internal constant:
@@ -86,7 +86,7 @@ draw/board-preview.test.js -> src/svg/colors.ts
 ```
 
 The test only uses `colors` to verify that emitted fill values belong to the
-renderer palette. Exporting that implementation detail from `tessera` would
+renderer palette. Exporting that implementation detail from `tesselations` would
 widen the package API for a test. Prefer asserting the public renderer output
 or duplicating the expected palette in the test. The former is less coupled;
 for example, the test can verify that all 100 fills are six-digit colors and
@@ -97,7 +97,7 @@ There are no imports from the library into `draw/`, so the desired dependency
 graph is one-way:
 
 ```text
-tessera-studio -> tessera
+tesselations-studio -> tesselations
 ```
 
 ## Dosido findings
@@ -109,21 +109,21 @@ The prescribed Dosido workflow was run in dry-run/read-only modes.
 `dosido workspace graph . --folders draw --dry-run --json` identifies `draw/`
 as non-extractable today. It reports the two production imports and the one
 test import above as source-package-remainder blockers. Rewriting the two
-production imports through `tessera` and removing the private test import will
+production imports through `tesselations` and removing the private test import will
 make the logical package boundary clean even though an in-place package does
 not need `workspace extract`.
 
 `dosido incoming src --json` confirms those are the only three edges from
 `draw/` into `src/`. The remaining incoming edges are the library's own tests,
-which correctly remain with `tessera`.
+which correctly remain with `tesselations`.
 
 ### `init-package` behavior
 
 The dry run
 
 ```sh
-dosido workspace init-package . packages/tessera \
-  --name tessera --dry-run --json
+dosido workspace init-package . packages/tesselations \
+  --name tesselations --dry-run --json
 ```
 
 would:
@@ -131,28 +131,28 @@ would:
 * replace the root manifest with a private workspace-only manifest;
 * create `pnpm-workspace.yaml` containing `packages/*`;
 * move `src/`, `test/`, `tsconfig.json`, and `README.md` into
-  `packages/tessera/`; and
+  `packages/tesselations/`; and
 * leave `draw/` outside that workspace glob.
 
 It also copies the existing package scripts unchanged, leaving paths such as
-`draw/server.js` invalid inside `packages/tessera`. It therefore is not a
+`draw/server.js` invalid inside `packages/tesselations`. It therefore is not a
 complete operation for this repository and does not implement the
 path-preserving interpretation of the task.
 
-This conventional `packages/tessera` layout is viable if moving the library is
+This conventional `packages/tesselations` layout is viable if moving the library is
 desired, but it has a larger diff, requires repairing scripts/documentation,
 and conflicts with the phrase "src/ will remain" unless that phrase means only
 that the internal source folder should keep its name. It would also require a
 separate decision about whether Studio stays at `draw/` or moves to
-`packages/tessera-studio`.
+`packages/tesselations-studio`.
 
 ### `extract` and `audit` behavior
 
 The dry run
 
 ```sh
-dosido workspace extract draw packages/tessera-studio \
-  --from-package . --name tessera-studio --dry-run --json
+dosido workspace extract draw packages/tesselations-studio \
+  --from-package . --name tesselations-studio --dry-run --json
 ```
 
 stops because `draw/` has no
@@ -161,9 +161,9 @@ extraction, while the current Studio is a Bun-served plain JavaScript app.
 Adding an artificial entry point is unnecessary and would overlap the future
 React conversion.
 
-`dosido workspace audit . --json` reports the `tessera` script as referencing
-a missing `src/cli/tessera.js`, even though the actual script runs
-`dist/src/cli/tessera.js` after a build. This appears to be a path-detection
+`dosido workspace audit . --json` reports the `tesselations` script as referencing
+a missing `src/cli/tesselations.js`, even though the actual script runs
+`dist/src/cli/tesselations.js` after a build. This appears to be a path-detection
 limitation for commands embedded in npm scripts. The audit is still worth
 rerunning after the manifests settle, but that result should be verified
 against actual build output rather than accepted mechanically.
@@ -189,9 +189,9 @@ scripts. Keeping two lockfiles makes dependency updates non-deterministic
 across contributors and CI. This should be done only after confirming pnpm is
 the intended package manager.
 
-### `tessera`
+### `tesselations`
 
-The existing root manifest can remain the `tessera` package. Its package-owned
+The existing root manifest can remain the `tesselations` package. Its package-owned
 scripts should cover only the library and CLI; workspace orchestration can use
 separate root script names such as `build:all` and `test:all`, or the existing
 `build`/`test` names can become recursive commands with library-specific
@@ -228,14 +228,14 @@ Allowing all of `dist/` will still publish compiled tests. Options are:
 For this task, `files: ["dist/src", "README.md"]` is the pragmatic boundary,
 with a license added once its terms are decided.
 
-### `tessera-studio`
+### `tesselations-studio`
 
 Add `draw/package.json` without changing the Draw implementation. A minimal
 current contract is conceptually:
 
 ```json
 {
-  "name": "tessera-studio",
+  "name": "tesselations-studio",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -244,7 +244,7 @@ current contract is conceptually:
     "test": "bun test geometry.test.js path-data.test.js board-preview.test.js"
   },
   "dependencies": {
-    "tessera": "workspace:*"
+    "tesselations": "workspace:*"
   }
 }
 ```
@@ -258,12 +258,12 @@ immediately, the Studio needs a separate definition of what consumers install
 and import; that is not merely a monorepo conversion.
 
 The root's existing `draw` and `test:draw` scripts can remain compatibility
-aliases that delegate with `pnpm --filter tessera-studio ...`. This keeps common
+aliases that delegate with `pnpm --filter tesselations-studio ...`. This keeps common
 commands stable while package ownership moves into the Studio manifest.
 
 ## Dependency resolution and build order
 
-Once `board-preview.js` imports from `tessera`, the Studio will resolve the
+Once `board-preview.js` imports from `tesselations`, the Studio will resolve the
 library through its package export, currently `dist/src/index.js`. Therefore
 the library must be built before Studio preview tests or the Bun server start
 in a fresh checkout.
@@ -271,13 +271,13 @@ in a fresh checkout.
 Workspace scripts should make that ordering explicit. pnpm's dependency-aware
 recursive execution can build package dependencies first, but the Studio has
 no build script until the React task. Useful commands include filtered runs
-that include dependencies (`--filter tessera-studio...`) or a root sequence
-that builds `tessera` before testing/serving Studio. The implementation should
+that include dependencies (`--filter tesselations-studio...`) or a root sequence
+that builds `tesselations` before testing/serving Studio. The implementation should
 verify this from a clean `dist/`, not only in the current checkout where stale
 compiled files can hide an ordering error.
 
 Using `workspace:*` is important: it guarantees local development resolves the
-workspace package and prevents an accidental registry copy of `tessera` from
+workspace package and prevents an accidental registry copy of `tesselations` from
 satisfying Studio. pnpm rewrites workspace protocol ranges appropriately when
 packing/publishing a dependent package later.
 
@@ -303,13 +303,13 @@ contract.
    questions below.
 2. Add the pnpm workspace declaration and `draw/package.json` for the existing
    Bun app.
-3. Change the Studio preview's production imports to the public `tessera`
+3. Change the Studio preview's production imports to the public `tesselations`
    package and remove the test-only private colors import.
-4. Move Dosido to root development tooling and give `tessera-studio` a
-   `workspace:*` dependency on `tessera`.
+4. Move Dosido to root development tooling and give `tesselations-studio` a
+   `workspace:*` dependency on `tesselations`.
 5. Split package-owned scripts from workspace orchestration while preserving
    convenient root aliases.
-6. Add Tessera's publication allowlist/type metadata, without changing its
+6. Add Tesselations's publication allowlist/type metadata, without changing its
    compiled output layout unless separately requested.
 7. Regenerate only the pnpm lockfile and remove the npm lockfile if pnpm is
    confirmed as authoritative.
@@ -317,35 +317,35 @@ contract.
    the boundary and manifests.
 9. Verify from a clean build: library build/tests, Studio tests, Studio server,
    CLI execution, workspace-wide commands, and `npm pack --dry-run` from the
-   Tessera package.
+   Tesselations package.
 
 ## Verification criteria
 
 The task is complete when:
 
-* pnpm recognizes both `tessera` and `tessera-studio` as workspace packages;
-* no production or test file in Studio reaches into Tessera with `../src/...`;
-* Studio resolves `generateBoard` and `renderBoardSvg` through `tessera`;
-* a clean checkout/install can build Tessera before exercising Studio;
+* pnpm recognizes both `tesselations` and `tesselations-studio` as workspace packages;
+* no production or test file in Studio reaches into Tesselations with `../src/...`;
+* Studio resolves `generateBoard` and `renderBoardSvg` through `tesselations`;
+* a clean checkout/install can build Tesselations before exercising Studio;
 * all existing Node and Bun tests pass without converting Draw files;
-* the `tessera` CLI still runs from its package script and packed bin target;
+* the `tesselations` CLI still runs from its package script and packed bin target;
 * the Studio development server still serves the existing app;
-* `npm pack --dry-run` for Tessera contains only intended publish artifacts;
+* `npm pack --dry-run` for Tesselations contains only intended publish artifacts;
   and
 * the repository has one authoritative dependency lockfile.
 
 ## Open questions
 
 1. **Must the current paths remain literal?** The recommended layout keeps the
-   publishable `tessera` package at the repository root and makes `draw/` a
+   publishable `tesselations` package at the repository root and makes `draw/` a
    nested workspace package. Dosido's `init-package` instead moves the library
-   to `packages/tessera`. Does "src/ will remain" mean `src/` must remain at the
+   to `packages/tesselations`. Does "src/ will remain" mean `src/` must remain at the
    repository root, or only that it remains the library's source folder?
 
     - sure
 
 2. **Should Studio remain at `draw/`?** The React research already assumes it
-   does. A conventional alternative is `packages/tessera-studio`, but that adds
+   does. A conventional alternative is `packages/tesselations-studio`, but that adds
    file movement now and makes the next task's assumptions stale without a
    functional benefit.
 
@@ -358,14 +358,14 @@ The task is complete when:
 
     - yes, switch us to pnpm please
 
-4. **Is `tessera-studio` intended to be published now?** The recommendation is
+4. **Is `tesselations-studio` intended to be published now?** The recommendation is
    `private: true` until the React/Vite conversion defines a reusable entry and
    build. If the immediate goal is to reserve or publish both names, the Studio
    needs an explicit package contract in this task.
 
     - yeah private for now sounds good
 
-5. **Should `tessera` become publishable in this task or only structurally
+5. **Should `tesselations` become publishable in this task or only structurally
    ready?** Removing `private` permits publication, but there is no license or
    repository/author metadata yet. It may be safer to keep the guard until
    those decisions and a pack-content check are complete.
@@ -379,7 +379,7 @@ The task is complete when:
     - wait on that
 
 7. **Should root command names retain their current behavior?** Today `npm
-   test` tests only Tessera and `npm run test:draw` tests Studio. A workspace
+   test` tests only Tesselations and `npm run test:draw` tests Studio. A workspace
    convention could make `pnpm test` run both, but that is a behavior change.
    Compatibility aliases can preserve both granular commands.
 

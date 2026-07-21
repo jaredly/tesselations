@@ -28,7 +28,7 @@ edge shape exactly up to the baseline similarity transform.
 
 ## Current flow
 
-`src/cli/tessera.ts` has a small flag parser shared by all commands. `fileFlag()`
+`src/cli/tesselations.ts` has a small flag parser shared by all commands. `fileFlag()`
 already implements the desired required-value behavior and produces errors such
 as `--svg requires a file path`.
 
@@ -167,8 +167,8 @@ resolving render options from `--path` immediately before `writeFile()`.
 Recommended usage text:
 
 ```text
-tessera validate <board.json> [--svg <file> [--path <file>]]
-tessera generate ... [--svg <file> [--path <file>]]
+tesselations validate <board.json> [--svg <file> [--path <file>]]
+tesselations generate ... [--svg <file> [--path <file>]]
 ```
 
 The nesting communicates that `--path` customizes `--svg`; it is not an input
@@ -244,7 +244,7 @@ useful manual smoke check.
 
 ## Likely files changed
 
-* `src/cli/tessera.ts`: parse/read `--path`, pass custom data, update help.
+* `src/cli/tesselations.ts`: parse/read `--path`, pass custom data, update help.
 * `src/svg/path.ts`: parse, baseline-normalize, and bound an `OpenPath`.
 * `src/svg/render-board.ts`: accept options and use resolved per-call geometry.
 * `test/cli.test.ts`: custom-path CLI and error/help coverage.

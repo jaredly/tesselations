@@ -1,10 +1,10 @@
-# Tessera validator and generator plan
+# Tesselations validator and generator plan
 
 ## Goal
 
 Build a TypeScript library and CLI that can:
 
-1. represent the eight Tessera tile types and their 48 rotated states;
+1. represent the eight Tesselations tile types and their 48 rotated states;
 2. validate a fixed-size patch of hexagons;
 3. generate one or more valid tilings of a fixed-size rectangular patch;
 4. reproduce output from a seed; and
@@ -59,7 +59,7 @@ src/
     metrics.ts           Measurable variety statistics
     scoring.ts           Candidate scoring and selection
   cli/
-    tessera.ts           Validate/generate/enumerate commands
+    tesselations.ts           Validate/generate/enumerate commands
   index.ts               Public API
 test/
   model/
@@ -387,10 +387,10 @@ both engines in tests and compare satisfiability and solution counts.
 Provide machine-readable input and output first:
 
 ```text
-tessera validate board.json
-tessera generate --width 12 --height 8 --seed demo
-tessera enumerate --width 4 --height 3 --max-solutions 100
-tessera generate --config generation-options.json
+tesselations validate board.json
+tesselations generate --width 12 --height 8 --seed demo
+tesselations enumerate --width 4 --height 3 --max-solutions 100
+tesselations generate --config generation-options.json
 ```
 
 JSON output should include a schema version, dimensions, row-major placements,
@@ -483,7 +483,7 @@ until the generator contract and serialized board format are stable.
 Implement through milestone 4, then expose one command:
 
 ```text
-tessera generate --width 12 --height 8 --seed example
+tesselations generate --width 12 --height 8 --seed example
 ```
 
 It should generate with unconstrained exterior edges and unlimited tile supply,

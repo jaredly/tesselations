@@ -49,7 +49,7 @@ Status: complete
   and added a public contract test for runtime keys and type composition.
 * Migrated Studio preview generation to the new solve/piece APIs. Studio now
   owns its fill palette and serializes fills plus one black outline per edge ID
-  without depending on Tessera's internal SVG renderer.
+  without depending on Tesselations's internal SVG renderer.
 * Updated Studio tests for piece-driven red/blue geometry and edge-ID outline
   deduplication while retaining all prior shape, seed, fill, and footprint
   coverage.
@@ -79,7 +79,7 @@ Status: complete
   pass.
 * Studio Playwright suite: 3/3 Chromium tests pass, including visible preview
   generation and SVG download.
-* Tessera and Studio dry-run package checks pass. Tessera's existing
+* Tesselations and Studio dry-run package checks pass. Tesselations's existing
   `files: ["dist/src"]` policy includes compiled internals in the tarball, but
   the package export map exposes only the root facade.
 * Targeted searches confirm no wildcard root export, no old Studio

@@ -4,8 +4,8 @@
 
 Status: complete
 
-* Started from the completed pnpm workspace: root package `tessera`, nested
-  package `draw/` named `tessera-studio`.
+* Started from the completed pnpm workspace: root package `tesselations`, nested
+  package `draw/` named `tesselations-studio`.
 * Confirmed the existing root `draw` and `test:draw` scripts already delegate
   into the workspace package, so their command names can remain stable.
 * Replaced Bun scripts with Vite, TypeScript, Vitest, Playwright, build, and
@@ -31,7 +31,7 @@ Status: complete
 
 * Moved geometry, path parsing, and board-preview logic under `draw/src/` and
   converted each module to strict TypeScript with explicit domain types.
-* Changed board preview generation to consume the public `tessera` workspace
+* Changed board preview generation to consume the public `tesselations` workspace
   export rather than root-package internals.
 * Migrated all three pure suites to Vitest and replaced Bun-only matchers.
 * Verified strict typechecking and 45 passing domain tests.
@@ -65,7 +65,7 @@ Status: complete
   overlays, tile previews, dialogs, and generated-board preview markup.
 * Preserved existing class names and responsive layout while moving global page
   rules to `standalone.css` and nesting reusable rules under
-  `.tessera-studio`.
+  `.tesselations-studio`.
 * Added per-instance React IDs for dialogs, labels, and SVG definitions.
 * Verified strict typechecking, the library build, and all 51 tests.
 
@@ -120,7 +120,7 @@ Status: complete
 * Verified the package dry run contains JavaScript, declarations, declaration
   maps, and the explicit stylesheet; verified both exports from an isolated
   packed-consumer fixture.
-* Confirmed the built library imports React and Tessera as externals and has no
+* Confirmed the built library imports React and Tesselations as externals and has no
   module-load document side effects.
 * Confirmed no active source, scripts, or documentation outside the historical
   task notes still references Bun.
@@ -142,7 +142,7 @@ Issues/workarounds:
   them before Vite, then Vite emptied `dist`. Set `emptyOutDir: false`; the
   build script already performs the one intentional clean before both steps.
 * The isolated packed-consumer fixture initially tried to fetch the tarball's
-  rewritten `tessera@0.1.0` dependency from npm. Because Tessera is not
+  rewritten `tesselations@0.1.0` dependency from npm. Because Tesselations is not
   published yet, the fixture uses a temporary pnpm override to the local root
   package; no repository manifest workaround was added.
 * pnpm's isolated offline fixture could not reuse the cached React tarball

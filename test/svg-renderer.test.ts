@@ -184,8 +184,8 @@ test("custom path data drives definitions and fill contours", () => {
     pathData: "M 0 0 C .2 -.4 .8 -.4 1 0",
   });
 
-  const defaultDefinition = defaultSvg.match(/<path id="tessera-edge-path" d="([^"]+)"/)?.[1];
-  const customDefinition = customSvg.match(/<path id="tessera-edge-path" d="([^"]+)"/)?.[1];
+  const defaultDefinition = defaultSvg.match(/<path id="tesselations-edge-path" d="([^"]+)"/)?.[1];
+  const customDefinition = customSvg.match(/<path id="tesselations-edge-path" d="([^"]+)"/)?.[1];
   const defaultFill = defaultSvg.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
   const customFill = customSvg.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
   assert.notEqual(customDefinition, defaultDefinition);
@@ -232,13 +232,13 @@ test("explicit blue path data uses separate definitions without a second reflect
     bluePathData: "M 0 0 L .5 .75 L 1 0",
   });
 
-  assert.match(svg, /<path id="tessera-edge-path-red" d="M [^"]+ L [^"]+"\/>/);
-  assert.match(svg, /<path id="tessera-edge-path-blue" d="M [^"]+ L [^"]+"\/>/);
-  assert.match(svg, /href="#tessera-edge-path-red"[^>]+data-color="red"/);
-  assert.match(svg, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
-  assert.doesNotMatch(svg, /<path id="tessera-edge-path" /);
+  assert.match(svg, /<path id="tesselations-edge-path-red" d="M [^"]+ L [^"]+"\/>/);
+  assert.match(svg, /<path id="tesselations-edge-path-blue" d="M [^"]+ L [^"]+"\/>/);
+  assert.match(svg, /href="#tesselations-edge-path-red"[^>]+data-color="red"/);
+  assert.match(svg, /href="#tesselations-edge-path-blue"[^>]+data-color="blue"/);
+  assert.doesNotMatch(svg, /<path id="tesselations-edge-path" /);
 
-  const blueDefinition = svg.match(/id="tessera-edge-path-blue" d="([^"]+)"/)?.[1];
+  const blueDefinition = svg.match(/id="tesselations-edge-path-blue" d="([^"]+)"/)?.[1];
   assert.match(blueDefinition ?? "", /L 6\.209609495,-?\d+/);
   const blueMidpointY = Number(blueDefinition?.match(/L [^,]+,([^ ]+)/)?.[1]);
   assert.ok(blueMidpointY > -7.888353);
@@ -273,8 +273,8 @@ test("explicit blue works without custom red and remains deterministic for squar
   const options = { bluePathData: "M 0 0 C .2 .6 .8 .6 1 0" } as const;
   const first = renderBoardSvg(board, options);
   assert.equal(first, renderBoardSvg(board, options));
-  assert.match(first, new RegExp(`<path id="tessera-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
-  assert.match(first, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
+  assert.match(first, new RegExp(`<path id="tesselations-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
+  assert.match(first, /href="#tesselations-edge-path-blue"[^>]+data-color="blue"/);
 });
 
 test("one square tile emits a four-sided fill and four outlines", () => {
