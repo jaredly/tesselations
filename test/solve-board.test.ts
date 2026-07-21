@@ -90,3 +90,26 @@ test("solveBoard failure results omit board and retain stats", () => {
   assert.equal("board" in cancelled, false);
   assert.equal(typeof cancelled.stats.attempts, "number");
 });
+
+test("solveBoard exposes a deterministic configurable cell budget", () => {
+  const options = {
+    shape: "rhombus",
+    rhombusAngleDegrees: 60,
+    width: 2_001,
+    height: 1,
+    maxCellCount: 2_001,
+    seed: "public-custom-cell-budget",
+  } as const;
+  const first = solveBoard(options);
+  const second = solveBoard(options);
+  assert.equal(first.status, "solved");
+  assert.equal(second.status, "solved");
+  if (first.status === "solved" && second.status === "solved") {
+    assert.deepEqual(second.board, first.board);
+  }
+
+  assert.throws(
+    () => solveBoard({ ...options, maxCellCount: 2_000 }),
+    /2,000-cell limit \(2001 x 1\)/,
+  );
+});

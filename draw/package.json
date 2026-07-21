@@ -1,6 +1,6 @@
 {
   "name": "tessellations-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A controlled React editor for authoring and previewing tessellation edge paths.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
   "license": "MIT",

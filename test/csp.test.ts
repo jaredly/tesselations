@@ -84,8 +84,64 @@ test("timeout and pre-aborted cancellation report without a board", () => {
   assert.equal(cancelled.board, undefined);
 });
 
-test("generation dimensions are capped at 20 by 20", () => {
-  assert.throws(() => generateBoard({ width: 21, height: 1 }), /capped at 20/);
+test("generation supports every shape immediately above the old axis limit", () => {
+  const cases = [
+    { shape: "hex", seed: "wide-hex" },
+    { shape: "square", seed: "wide-square" },
+    { shape: "rhombus", rhombusAngleDegrees: 60, seed: "wide-rhombus" },
+  ] as const;
+  for (const options of cases) {
+    const result = generateBoard({ ...options, width: 21, height: 1 });
+    assert.equal(result.status, "solved");
+    assert.equal(result.board?.cells.length, 21);
+    assert.equal(validateBoard(result.board as Board, { requireComplete: true }).valid, true);
+  }
+});
+
+test("generation supports long narrow boards", () => {
+  const result = generateBoard({ width: 100, height: 1, seed: "long-narrow" });
+  assert.equal(result.status, "solved");
+  assert.equal(result.board?.cells.length, 100);
+});
+
+test("total cell budget is configurable and checked before allocation", () => {
+  const boundary = generateBoard({
+    shape: "rhombus",
+    width: 2_000,
+    height: 1,
+    seed: "default-cell-boundary",
+  });
+  assert.equal(boundary.status, "solved");
+  assert.equal(boundary.board?.cells.length, 2_000);
+
+  assert.throws(
+    () => generateBoard({ shape: "rhombus", width: 2_001, height: 1 }),
+    /2,000-cell limit \(2001 x 1\)/,
+  );
+
+  const optedIn = generateBoard({
+    shape: "rhombus",
+    width: 2_001,
+    height: 1,
+    maxCellCount: 2_001,
+    seed: "custom-cell-boundary",
+  });
+  assert.equal(optedIn.status, "solved");
+  assert.equal(optedIn.board?.cells.length, 2_001);
+
+  assert.throws(
+    () => generateBoard({ width: Number.MAX_SAFE_INTEGER, height: 2 }),
+    /2,000-cell limit/,
+  );
+});
+
+test("cell budget must be a positive integer", () => {
+  for (const maxCellCount of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(
+      () => generateBoard({ width: 1, height: 1, maxCellCount }),
+      /maxCellCount must be a positive integer/,
+    );
+  }
 });
 
 test("random restarts recover deterministic hard 20 by 20 seeds", () => {

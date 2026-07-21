@@ -22,6 +22,7 @@ import {
     filterPoints,
     isHandleCollapsed,
     mapPointBetweenBaselines,
+    normalizeStudioRhombusAngleDegrees,
     moveAnchor,
     moveHandle,
     normalizeEditorPath,
@@ -29,7 +30,6 @@ import {
     previewSystem,
     previewViewBox,
     reshapeSegment,
-    resolveRhombusAngleDegrees,
     rhombusEditorGuidePath,
     segmentFromNodes,
     serializePath,
@@ -61,6 +61,10 @@ export interface TessellationsStudioProps {
     readonly value: TessellationsStudioPaths;
     readonly onChange: (value: TessellationsStudioPaths) => void;
     readonly className?: string;
+    readonly shape?: TileShape;
+    readonly onShapeChange?: (shape: TileShape) => void;
+    readonly rhombusAngleDegrees?: number;
+    readonly onRhombusAngleDegreesChange?: (angle: number) => void;
 }
 
 type EditKind = 'anchor' | Handle | 'curve';
@@ -110,12 +114,27 @@ interface PreviewState {
     readonly busy: boolean;
 }
 
+function previewSnapshotsEqual(left: PreviewSnapshot, right: PreviewSnapshot): boolean {
+    return left.shape === right.shape
+        && left.rhombusAngleDegrees === right.rhombusAngleDegrees
+        && left.redPathData === right.redPathData
+        && left.bluePathData === right.bluePathData;
+}
+
 const PREVIEW_STROKE_WIDTH = 0.02;
 const DRAG_THRESHOLD_PX = 3;
 const DOUBLE_TAP_DELAY_MS = 350;
 const DOUBLE_TAP_DISTANCE_PX = 22;
 
-export function TessellationsStudio({value, onChange, className}: TessellationsStudioProps) {
+export function TessellationsStudio({
+    value,
+    onChange,
+    className,
+    shape: controlledShape,
+    onShapeChange,
+    rhombusAngleDegrees: controlledRhombusAngleDegrees,
+    onRhombusAngleDegreesChange,
+}: TessellationsStudioProps) {
     const initialState = useMemo(() => createStudioState(value), []);
     const [state, setState] = useState(initialState);
     const stateRef = useRef(state);
@@ -177,6 +196,10 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
         }
     }, []);
 
+    const resolvedShape = controlledShape ?? state.shape;
+    const resolvedRhombusAngleDegrees = normalizeStudioRhombusAngleDegrees(
+        controlledRhombusAngleDegrees ?? state.rhombusAngleDegrees,
+    );
     const activePath = currentEditorPath(state);
     const redPath = currentEditorPath(state, 'red');
     const bluePath = currentEditorPath(state, 'blue');
@@ -184,7 +207,8 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
     const normalizedBlue = normalizeEditorPath(bluePath);
     const normalizedRedData = serializePath(normalizedRed);
     const normalizedBlueData = serializePath(normalizedBlue);
-    const system = previewSystem(state.shape, state.rhombusAngleDegrees);
+    const normalizedPaths = normalizedStudioPaths(state);
+    const system = previewSystem(resolvedShape, resolvedRhombusAngleDegrees);
     const tileViewBox = previewViewBox(normalizedRed, {
         bluePath: normalizedBlue,
         strokeWidth: PREVIEW_STROKE_WIDTH,
@@ -193,13 +217,32 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
     const editorNodes = state.mode === 'path'
         ? parsePathDataToNodes(serializePath(activePath))
         : [];
-    const editorGuide = state.shape === 'rhombus'
-        ? rhombusEditorGuidePath(state.rhombusAngleDegrees)
-        : state.shape === 'square'
+    const editorGuide = resolvedShape === 'rhombus'
+        ? rhombusEditorGuidePath(resolvedRhombusAngleDegrees)
+        : resolvedShape === 'square'
             ? 'M 40 210 L 160 90 L 280 210 L 160 330 Z'
             : 'M 40 210 L 160 2.153903 L 280 210 L 160 417.846097 Z';
     const history = state.histories[state.activeColor][state.mode];
     const classes = ['tessellations-studio', className].filter(Boolean).join(' ');
+    const latestPreviewSnapshot: PreviewSnapshot = {
+        shape: resolvedShape,
+        ...(resolvedShape === 'rhombus' ? {rhombusAngleDegrees: resolvedRhombusAngleDegrees} : {}),
+        redPathData: normalizedPaths.red,
+        ...(normalizedPaths.blue === undefined ? {} : {bluePathData: normalizedPaths.blue}),
+    };
+
+    useEffect(() => {
+        if (preview.snapshot === null || previewDialogRef.current?.open !== true
+            || previewSnapshotsEqual(preview.snapshot, latestPreviewSnapshot)) return;
+        generatePreview(latestPreviewSnapshot, preview.seed ?? undefined);
+    }, [
+        resolvedShape,
+        resolvedRhombusAngleDegrees,
+        normalizedPaths.red,
+        normalizedPaths.blue,
+        preview.snapshot,
+        preview.seed,
+    ]);
 
     function resolvedActiveNodes(): PathNode[] {
         return parsePathDataToNodes(serializePath(currentEditorPath(stateRef.current)));
@@ -283,18 +326,19 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
 
     function switchShape(shape: TileShape) {
         cancelInteraction();
-        applyAction({type: 'switch-shape', shape});
+        if (controlledShape === undefined) {
+            applyAction({type: 'switch-shape', shape});
+        }
+        onShapeChange?.(shape);
     }
 
-    function setRhombusAngle(rawValue: string): boolean {
-        try {
-            const angle = resolveRhombusAngleDegrees(Number(rawValue));
-            cancelInteraction();
+    function setRhombusAngle(rawValue: string) {
+        const angle = normalizeStudioRhombusAngleDegrees(Number(rawValue));
+        cancelInteraction();
+        if (controlledRhombusAngleDegrees === undefined) {
             applyAction({type: 'set-rhombus-angle', angle});
-            return true;
-        } catch {
-            return false;
         }
+        onRhombusAngleDegreesChange?.(angle);
     }
 
     function deleteTarget(target: Element | null): boolean {
@@ -613,19 +657,7 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
         }
     }
 
-    function previewSnapshot(): PreviewSnapshot {
-        const paths = normalizedStudioPaths(stateRef.current);
-        return {
-            shape: stateRef.current.shape,
-            ...(stateRef.current.shape === 'rhombus'
-                ? {rhombusAngleDegrees: stateRef.current.rhombusAngleDegrees}
-                : {}),
-            redPathData: paths.red,
-            ...(paths.blue === undefined ? {} : {bluePathData: paths.blue}),
-        };
-    }
-
-    function generatePreview(snapshot: PreviewSnapshot, regenerate: boolean) {
+    function generatePreview(snapshot: PreviewSnapshot, seed?: string) {
         setPreview((current) => ({...current, snapshot, busy: true, status: '', statusKind: ''}));
         try {
             const result = renderBoardPreview({
@@ -635,7 +667,7 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                     : {rhombusAngleDegrees: snapshot.rhombusAngleDegrees}),
                 redPathData: snapshot.redPathData,
                 ...(snapshot.bluePathData === undefined ? {} : {bluePathData: snapshot.bluePathData}),
-                ...(!regenerate && preview.seed !== null ? {seed: preview.seed} : {}),
+                ...(seed === undefined ? {} : {seed}),
             });
             if (result.status !== 'solved' || result.svg === undefined) {
                 setPreview({
@@ -670,9 +702,8 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
     }
 
     function openBoardPreview() {
-        const snapshot = previewSnapshot();
         previewDialogRef.current?.showModal();
-        generatePreview(snapshot, false);
+        generatePreview(latestPreviewSnapshot, preview.seed ?? undefined);
     }
 
     function downloadBoardPreview() {
@@ -700,7 +731,7 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                     <div className="toolbar-controls">
                         <SegmentedControl
                             label="Tile shape"
-                            value={state.shape}
+                            value={resolvedShape}
                             options={['hex', 'square', 'rhombus']}
                             onChange={(shape) => switchShape(shape)}
                         />
@@ -829,7 +860,7 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                         <div className="section-heading">
                             <h2 id={`${previewDialogId}-tiles`}>Tile types</h2>
                             <div className="preview-heading-controls">
-                                {state.shape === 'rhombus' ? (
+                                {resolvedShape === 'rhombus' ? (
                                     <div className="angle-control">
                                         <label htmlFor={`${previewDialogId}-angle-range`}>Angle</label>
                                         <input
@@ -838,25 +869,20 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                                             min="1"
                                             max="179"
                                             step="0.5"
-                                            value={state.rhombusAngleDegrees}
+                                            value={resolvedRhombusAngleDegrees}
                                             onChange={(event) => setRhombusAngle(event.currentTarget.value)}
                                         />
                                         <input
                                             className="angle-number"
                                             type="number"
-                                            min="0"
-                                            max="180"
+                                            min="1"
+                                            max="179"
                                             step="any"
-                                            value={state.rhombusAngleDegrees}
+                                            value={resolvedRhombusAngleDegrees}
                                             aria-label="Rhombus angle in degrees"
                                             onChange={(event) => {
                                                 if (event.currentTarget.value !== '') {
                                                     setRhombusAngle(event.currentTarget.value);
-                                                }
-                                            }}
-                                            onBlur={(event) => {
-                                                if (!setRhombusAngle(event.currentTarget.value)) {
-                                                    applyAction({type: 'set-status', status: 'Angle must be between 0 and 180'});
                                                 }
                                             }}
                                         />
@@ -867,8 +893,8 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                             </div>
                         </div>
                         <TilePreviews
-                            shape={state.shape}
-                            rhombusAngleDegrees={state.rhombusAngleDegrees}
+                            shape={resolvedShape}
+                            rhombusAngleDegrees={resolvedRhombusAngleDegrees}
                             redPathData={normalizedRedData}
                             bluePathData={normalizedBlueData}
                             viewBox={tileViewBox}
@@ -934,7 +960,13 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                 id={previewDialogId}
                 className="preview-dialog"
                 aria-labelledby={`${previewDialogId}-title`}
-                onClose={() => setPreview((current) => ({...current, status: '', statusKind: ''}))}
+                onClose={() => setPreview((current) => ({
+                    ...current,
+                    snapshot: null,
+                    busy: false,
+                    status: '',
+                    statusKind: '',
+                }))}
             >
                 <div className="dialog-frame preview-dialog-frame">
                     <div className="dialog-heading">
@@ -968,7 +1000,7 @@ export function TessellationsStudio({value, onChange, className}: TessellationsS
                             className="button button-secondary"
                             type="button"
                             disabled={preview.busy || preview.snapshot === null}
-                            onClick={() => preview.snapshot !== null && generatePreview(preview.snapshot, true)}
+                            onClick={() => generatePreview(latestPreviewSnapshot)}
                         >
                             Regenerate
                         </button>

@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Added packaged release notes and shared repository guidance for maintaining them.
+## 0.2.0
+
+- Added independently controlled shape and rhombus-angle props with normalized callbacks.
+- Kept tile, editor, and generated-board previews synchronized with controlled inputs.
+- Prepared the corrected `tessellations-studio` package name for publication.
 
 ## 0.1.0
 

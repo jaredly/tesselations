@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Added packaged release notes and repository guidance for maintaining them.
+## 0.2.0
+
+- Replaced the 20-cell per-axis solver cap with a configurable 2,000-cell default resource budget.
+- Added support for long narrow boards and `--max-cells` CLI configuration.
+- Prepared the corrected `tessellations` package name for publication.
 
 ## 0.1.0
 

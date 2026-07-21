@@ -56,6 +56,7 @@ export interface SolveBoardOptions {
   readonly tileCountBounds?: Partial<Record<number, TileCountBound>>;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  readonly maxCellCount?: number;
 }
 
 export type SolveFailureStatus = "unsatisfiable" | "timeout" | "cancelled" | "search-limit";

@@ -18,6 +18,7 @@ import {
   filterPoints,
   isHandleCollapsed,
   mapPointBetweenBaselines,
+  normalizeStudioRhombusAngleDegrees,
   matrixAttribute,
   moveAnchor,
   moveHandle,
@@ -117,6 +118,15 @@ describe("tile labels", () => {
       }
     }
     expect(() => tileEdges(2, previewSystem("rhombus"))).toThrow(/0 through 1/);
+  });
+
+  test("Studio rhombus angles clamp to the shared control range", () => {
+    expect(normalizeStudioRhombusAngleDegrees(Number.NaN)).toBe(60);
+    expect(normalizeStudioRhombusAngleDegrees(Number.NEGATIVE_INFINITY)).toBe(1);
+    expect(normalizeStudioRhombusAngleDegrees(0)).toBe(1);
+    expect(normalizeStudioRhombusAngleDegrees(72.5)).toBe(72.5);
+    expect(normalizeStudioRhombusAngleDegrees(180)).toBe(179);
+    expect(normalizeStudioRhombusAngleDegrees(Number.POSITIVE_INFINITY)).toBe(179);
   });
 
   test("rhombus editor guides remain finite and visible for acute and obtuse angles", () => {

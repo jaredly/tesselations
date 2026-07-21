@@ -21,6 +21,7 @@ import { useState } from "react";
 import {
   TessellationsStudio,
   type TessellationsStudioPaths,
+  type TileShape,
 } from "tessellations-studio";
 import "tessellations-studio/styles.css";
 
@@ -30,8 +31,19 @@ const initialPaths: TessellationsStudioPaths = {
 
 export function PathEditor() {
   const [paths, setPaths] = useState(initialPaths);
+  const [shape, setShape] = useState<TileShape>("rhombus");
+  const [angle, setAngle] = useState(60);
 
-  return <TessellationsStudio value={paths} onChange={setPaths} />;
+  return (
+    <TessellationsStudio
+      value={paths}
+      onChange={setPaths}
+      shape={shape}
+      onShapeChange={setShape}
+      rhombusAngleDegrees={angle}
+      onRhombusAngleDegreesChange={setAngle}
+    />
+  );
 }
 ```
 
@@ -42,9 +54,23 @@ export function PathEditor() {
 | `value` | `TessellationsStudioPaths` | The controlled red and optional blue paths. |
 | `onChange` | `(value: TessellationsStudioPaths) => void` | Called with normalized paths after an edit. |
 | `className` | `string` | Optional class added to the Studio root element. |
+| `shape` | `TileShape` | Optional controlled preview shape; defaults internally to `"hex"`. |
+| `onShapeChange` | `(shape: TileShape) => void` | Called when a shape control is selected. |
+| `rhombusAngleDegrees` | `number` | Optional controlled rhombus angle, normalized to `1..179`; defaults internally to `60`. |
+| `onRhombusAngleDegreesChange` | `(angle: number) => void` | Called with the normalized angle shown by Studio. |
 
-The package exports both `TessellationsStudioPaths` and
-`TessellationsStudioProps` for TypeScript consumers.
+The package exports `TessellationsStudioPaths`, `TessellationsStudioProps`, and
+`TileShape` for TypeScript consumers.
+
+Shape and angle are controlled independently. Omitting either value keeps that
+field interactive in Studio's internal state. Supplying a value makes the field
+controlled; without its matching callback, the control is read-only. Studio
+clamps controlled props and user edits to `1..179` degrees, and angle callbacks
+receive the exact displayed value.
+
+Tile previews, editor bounds, and an open generated-board preview update when
+controlled paths, shape, or angle changes. Automatic board-preview refreshes
+retain their seed; the Regenerate command requests a new board.
 
 ## Path behavior
 

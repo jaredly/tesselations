@@ -56,8 +56,21 @@ npx tessellations generate --width 20 --height 20 --seed example --candidates 10
 ```
 
 Generation also accepts `--config <options.json>`. Explicit command-line
-dimensions, shape, rhombus angle, seed, timeout, and partial-board options take
-precedence over config values.
+dimensions, shape, rhombus angle, cell budget, seed, timeout, and partial-board
+options take precedence over config values.
+
+Width and height must be positive integers. Generation permits up to 2,000
+total cells by default, including long narrow boards such as 100 by 1. Use
+`--max-cells <n>` to opt into a larger allocation budget:
+
+```sh
+npx tessellations generate --width 2500 --height 1 \
+  --max-cells 2500 --seed long-board
+```
+
+Larger budgets can use substantially more memory and search time. They permit
+allocation but do not guarantee a solved result before the timeout or search
+limit.
 
 ### Validate
 
@@ -121,6 +134,7 @@ const result = solveBoard({
   rhombusAngleDegrees: 72.5,
   width: 12,
   height: 8,
+  maxCellCount: 2_000,
   seed: "example",
   tileWeights: { 0: 2, 1: 2 },
   tileCountBounds: {
@@ -148,6 +162,25 @@ deterministic for the same options, seed, and package version.
 Use `partialBoard` or `fixed` to complete an existing layout. Tile weights are
 preferences rather than guaranteed frequencies; use `tileCountBounds` for hard
 minimum and maximum counts.
+
+`width` and `height` must be positive integers, and their product may not exceed
+`maxCellCount`, which defaults to 2,000. The limit is checked before per-cell
+solver allocation. Set a larger positive integer explicitly when the caller has
+its own resource policy:
+
+```ts
+const longResult = solveBoard({
+  shape: "square",
+  width: 2_500,
+  height: 1,
+  maxCellCount: 2_500,
+  seed: "long-board",
+});
+```
+
+Increasing `maxCellCount` does not increase timeout or internal search limits;
+runtime depends on shape, dimensions, constraints, and seed. Long narrow hex and
+square boards can be especially expensive.
 
 ```ts
 const result = solveBoard({

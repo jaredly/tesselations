@@ -24,6 +24,7 @@ export interface GenerateOptions {
   readonly tileCountBounds?: Partial<Record<number, TileCountBound>>;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  readonly maxCellCount?: number;
   readonly maxRestarts?: number;
   readonly decisionLimitPerRestart?: number;
 }
@@ -47,6 +48,7 @@ export interface NormalizedOptions {
   readonly width: number;
   readonly height: number;
   readonly cellCount: number;
+  readonly maxCellCount: number;
   readonly seed: string;
   readonly initialDomains: readonly bigint[];
   readonly tileWeights: readonly number[];
@@ -57,13 +59,21 @@ export interface NormalizedOptions {
   readonly decisionLimitPerRestart: number;
 }
 
-function validateDimensions(width: number, height: number): void {
+export const DEFAULT_MAX_CELL_COUNT = 2_000;
+
+function validateDimensions(width: number, height: number, maxCellCount: number): number {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
     throw new RangeError("Width and height must be positive integers");
   }
-  if (width > 20 || height > 20) {
-    throw new RangeError("Width and height are currently capped at 20");
+  if (!Number.isInteger(maxCellCount) || maxCellCount <= 0) {
+    throw new RangeError("maxCellCount must be a positive integer");
   }
+  if (width > Math.floor(maxCellCount / height)) {
+    throw new RangeError(
+      `Board dimensions exceed the ${maxCellCount.toLocaleString("en-US")}-cell limit (${width} x ${height})`,
+    );
+  }
+  return width * height;
 }
 
 function filteredMask(options: GenerateOptions, system: TileSystem): bigint {
@@ -110,7 +120,8 @@ function applyPlacement(
 }
 
 export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
-  validateDimensions(options.width, options.height);
+  const maxCellCount = options.maxCellCount ?? DEFAULT_MAX_CELL_COUNT;
+  const cellCount = validateDimensions(options.width, options.height, maxCellCount);
   const system = tileSystem(options.shape);
   const rhombusAngleDegrees = boardRhombusAngleDegrees({
     shape: system.shape,
@@ -138,7 +149,6 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
     throw new RangeError("Tile weights must be finite and non-negative");
   }
 
-  const cellCount = options.width * options.height;
   const countBounds = Array.from(
     { length: system.tileTypes.length },
     (_, tileType): NormalizedTileCountBound => {
@@ -186,6 +196,7 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
     width: options.width,
     height: options.height,
     cellCount,
+    maxCellCount,
     seed: String(generatedSeed),
     initialDomains: domains,
     tileWeights: weights,

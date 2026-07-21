@@ -335,6 +335,7 @@ test("help documents SVG output for single-board commands", async () => {
   assert.match(result.stdout, /--path, --blue-path, and --color-borders require --svg/);
   assert.match(result.stdout, /--shape <hex\|square\|rhombus>/);
   assert.match(result.stdout, /--rhombus-angle <degrees>/);
+  assert.match(result.stdout, /--max-cells <n>/);
 });
 
 test("CLI entrypoint executes through a package-manager-style symlink", async () => {
@@ -364,11 +365,43 @@ test("CLI defaults to hex and emits explicit resolved shape", async () => {
   const result = await runCli(["generate", "--width", "1", "--height", "1", "--seed", "shape-default"]);
   assert.equal(result.code, 0, result.stderr);
   const json = JSON.parse(result.stdout) as {
-    settings: { shape: string };
+    settings: { shape: string; maxCellCount: number };
     board: { shape: string };
   };
   assert.equal(json.settings.shape, "hex");
+  assert.equal(json.settings.maxCellCount, 2_000);
   assert.equal(json.board.shape, "hex");
+});
+
+test("--max-cells overrides config and is reported in generation settings", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const configPath = join(directory, "config.json");
+    await writeFile(configPath, JSON.stringify({
+      shape: "rhombus",
+      width: 2,
+      height: 1,
+      maxCellCount: 1,
+      seed: "max-cells-config",
+    }), "utf8");
+
+    const limited = await runCli(["generate", "--config", configPath]);
+    assert.equal(limited.code, 1);
+    assert.match(limited.stderr, /1-cell limit \(2 x 1\)/);
+
+    const overridden = await runCli([
+      "generate", "--config", configPath, "--max-cells", "2",
+    ]);
+    assert.equal(overridden.code, 0, overridden.stderr);
+    const output = JSON.parse(overridden.stdout) as {
+      settings: { maxCellCount: number };
+      board: { cells: unknown[] };
+    };
+    assert.equal(output.settings.maxCellCount, 2);
+    assert.equal(output.board.cells.length, 2);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("square generation composes with SVG and custom paths", async () => {

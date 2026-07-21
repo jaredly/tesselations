@@ -47,6 +47,7 @@ test("the public facade types compose through a solved piece workflow", () => {
     fixed: new Map([[0, placement]]),
     partialBoard: partial,
     tileCountBounds: { 0: bound },
+    maxCellCount: 1,
   };
   const result: SolveBoardResult = solveBoard(options);
   assert.equal(result.status, "solved");

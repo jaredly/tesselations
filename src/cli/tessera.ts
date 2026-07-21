@@ -9,7 +9,7 @@ import { boardDocument, parseBoard, type Board } from "../model/board.js";
 import { resolveRhombusAngleDegrees, resolveShape, type TileShape } from "../model/shape.js";
 import { enumerateBoards } from "../solver/enumerate.js";
 import { generateBoard } from "../solver/generate.js";
-import type { GenerateOptions } from "../solver/constraints.js";
+import { DEFAULT_MAX_CELL_COUNT, type GenerateOptions } from "../solver/constraints.js";
 import { renderBoardSvg, type RenderBoardSvgOptions } from "../svg/render-board.js";
 import { parseOpenPathData } from "../svg/path.js";
 import { validateBoard } from "../validate/validate-board.js";
@@ -104,6 +104,7 @@ async function generationOptions(parsed: ParsedArguments): Promise<GenerateOptio
     : Number(config["height"]);
   const seedFlag = parsed.flags.get("seed");
   const timeoutFlag = parsed.flags.get("timeout-ms");
+  const maxCellsFlag = parsed.flags.get("max-cells");
   const partialFlag = parsed.flags.get("partial");
   const partialBoard = typeof partialFlag === "string"
     ? parseBoard(await readJson(partialFlag))
@@ -123,6 +124,7 @@ async function generationOptions(parsed: ParsedArguments): Promise<GenerateOptio
     height,
     ...(seedFlag === undefined ? {} : { seed: String(seedFlag) }),
     ...(timeoutFlag === undefined ? {} : { timeoutMs: numericFlag(parsed.flags, "timeout-ms") }),
+    ...(maxCellsFlag === undefined ? {} : { maxCellCount: numericFlag(parsed.flags, "max-cells") }),
     ...(partialBoard === undefined ? {} : { partialBoard }),
   };
 }
@@ -135,8 +137,8 @@ function usage(): string {
   return [
     "Usage:",
     "  tessellations validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
-    "  tessellations generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
-    "  tessellations enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
+    "  tessellations generate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-cells <n>] [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>] [--color-borders]",
+    "  tessellations enumerate [--shape <hex|square|rhombus>] [--rhombus-angle <degrees>] --width <n> --height <n> [--max-cells <n>] [--max-solutions <n>] [--seed <seed>]",
     "",
     "  --path, --blue-path, and --color-borders require --svg; borders are black unless --color-borders is set",
   ].join("\n");
@@ -227,6 +229,7 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
       ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
       width: options.width,
       height: options.height,
+      maxCellCount: options.maxCellCount ?? DEFAULT_MAX_CELL_COUNT,
     },
     stats: result.stats,
     ...(metrics === undefined ? {} : { metrics }),

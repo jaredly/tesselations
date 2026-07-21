@@ -1,3 +1,7 @@
+import type {TileShape} from 'tessellations';
+
+export type {TileShape} from 'tessellations';
+
 export interface Point {
   x: number;
   y: number;
@@ -37,8 +41,6 @@ export interface PathNode {
 export type Handle = "incoming" | "outgoing";
 export type EdgeColor = "red" | "blue";
 export type EdgeSign = -1 | 1;
-export type TileShape = "hex" | "square" | "rhombus";
-
 export interface EdgeLabel {
   color: EdgeColor;
   sign: EdgeSign;
@@ -81,6 +83,8 @@ export const POINT_B = Object.freeze({ x: 280, y: 210 });
 export const SAMPLE_DISTANCE = 2;
 export const SNAP_RADIUS = 8;
 export const DEFAULT_RHOMBUS_ANGLE_DEGREES = 60;
+export const MIN_STUDIO_RHOMBUS_ANGLE_DEGREES = 1;
+export const MAX_STUDIO_RHOMBUS_ANGLE_DEGREES = 179;
 
 const SQRT_3 = Math.sqrt(3);
 const CURVE_DRAG_MIN_WEIGHT = 1e-5;
@@ -105,6 +109,16 @@ export function resolveRhombusAngleDegrees(value = DEFAULT_RHOMBUS_ANGLE_DEGREES
     throw new RangeError("rhombus angle must be a finite number strictly between 0 and 180 degrees");
   }
   return value;
+}
+
+export function normalizeStudioRhombusAngleDegrees(value: number): number {
+  if (Number.isNaN(value)) {
+    return DEFAULT_RHOMBUS_ANGLE_DEGREES;
+  }
+  return Math.min(
+    MAX_STUDIO_RHOMBUS_ANGLE_DEGREES,
+    Math.max(MIN_STUDIO_RHOMBUS_ANGLE_DEGREES, value),
+  );
 }
 
 export function rhombusVertices(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {

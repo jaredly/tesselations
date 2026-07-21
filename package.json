@@ -1,6 +1,6 @@
 {
   "name": "tessellations",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generate compatible hexagon, square, and rhombus tessellations as board data, piece geometry, or SVG.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
   "license": "MIT",
