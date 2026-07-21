@@ -2,6 +2,7 @@ import { boardShape, isPlacementForShape, type Board } from "../model/board.js";
 import { coordinates } from "../model/hex-grid.js";
 import { tileSystem } from "../model/tile.js";
 import {
+  edgePathPlacementTransform,
   edgePathTransform,
   renderLayout,
   transformBounds,
@@ -26,6 +27,8 @@ import {
 } from "./path.js";
 
 const PATH_ID = "tessera-edge-path";
+const RED_PATH_ID = "tessera-edge-path-red";
+const BLUE_PATH_ID = "tessera-edge-path-blue";
 const STROKE_WIDTH = 1.25;
 const COLORS = Object.freeze({ red: "#d32f2f", blue: "#1976d2" });
 
@@ -38,6 +41,7 @@ interface EdgePathGeometry {
 
 export interface RenderBoardSvgOptions {
   readonly pathData?: string;
+  readonly bluePathData?: string;
 }
 
 const DEFAULT_EDGE_PATH: EdgePathGeometry = Object.freeze({
@@ -113,7 +117,10 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
   const shape = boardShape(board);
   const system = tileSystem(shape);
   const layout = renderLayout(shape);
-  const edgePath = resolveEdgePath(options);
+  const redEdgePath = resolveEdgePath(options);
+  const blueEdgePath = options.bluePathData === undefined
+    ? undefined
+    : resolveEdgePath({ pathData: options.bluePathData });
 
   const fills: string[] = [];
   const uses: string[] = [];
@@ -134,7 +141,12 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
         throw new RangeError(`Missing ${shape} edge ${direction}`);
       }
       const [start, end] = layout.edgeEndpoints(center, direction);
-      const matrix = edgePathTransform(start, end, label.color, label.sign);
+      const edgePath = label.color === "blue" && blueEdgePath !== undefined
+        ? blueEdgePath
+        : redEdgePath;
+      const matrix = label.color === "blue" && blueEdgePath !== undefined
+        ? edgePathPlacementTransform(start, end, label.sign)
+        : edgePathTransform(start, end, label.color, label.sign);
       bounds = unionBounds(bounds, transformBounds(edgePath.bounds, matrix));
       const sourcePath = label.sign === -1 ? edgePath.reversedPath : edgePath.path;
       sides.push(transformOpenPath(sourcePath, matrix));
@@ -144,8 +156,11 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
       if (isPlacementForShape(adjacent, shape) && adjacentIndex !== null && adjacentIndex < index) {
         continue;
       }
+      const pathId = blueEdgePath === undefined
+        ? PATH_ID
+        : (label.color === "blue" ? BLUE_PATH_ID : RED_PATH_ID);
       uses.push(
-        `  <use href="#${PATH_ID}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${COLORS[label.color]}" transform="${matrixAttribute(matrix)}"/>`,
+        `  <use href="#${pathId}" data-cell-index="${index}" data-edge="${direction}" data-color="${label.color}" data-sign="${label.sign}" stroke="${COLORS[label.color]}" transform="${matrixAttribute(matrix)}"/>`,
       );
     }
 
@@ -169,7 +184,12 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none" stroke-width="${formatNumber(STROKE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round">`,
     "  <defs>",
-    `    <path id="${PATH_ID}" d="${edgePath.pathData}"/>`,
+    ...(blueEdgePath === undefined
+      ? [`    <path id="${PATH_ID}" d="${redEdgePath.pathData}"/>`]
+      : [
+        `    <path id="${RED_PATH_ID}" d="${redEdgePath.pathData}"/>`,
+        `    <path id="${BLUE_PATH_ID}" d="${blueEdgePath.pathData}"/>`,
+      ]),
     "  </defs>",
     ...fills,
     ...uses,

@@ -40,7 +40,13 @@
       <section class="workspace" aria-label="Path drawing workspace">
         <div class="editor-region">
           <div class="section-heading">
-            <h2 id="editor-heading">Edit path</h2>
+            <div class="editor-heading-controls">
+              <h2 id="editor-heading">Edit red path</h2>
+              <div class="mode-control side-control" role="group" aria-label="Edge side">
+                <button id="red-side-button" class="mode-button side-button" type="button" aria-pressed="true">Red</button>
+                <button id="blue-side-button" class="mode-button side-button" type="button" aria-pressed="false">Blue</button>
+              </div>
+            </div>
             <output id="draw-status" class="draw-status" aria-live="polite">Ready</output>
           </div>
           <svg
@@ -89,7 +95,7 @@
           <h2 id="path-dialog-title">Path data</h2>
           <button class="icon-button" type="submit" aria-label="Close path data" title="Close">&times;</button>
         </div>
-        <label for="path-data">Normalized SVG path</label>
+        <label id="path-data-label" for="path-data">Normalized red SVG path</label>
         <textarea id="path-data" rows="8" spellcheck="false" autocapitalize="off" aria-describedby="path-data-description dialog-status"></textarea>
         <p class="dialog-note" id="path-data-description">Path mode imports editable M, L, Q, and C commands exactly.</p>
         <output id="dialog-status" class="dialog-status" aria-live="polite"></output>

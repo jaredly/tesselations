@@ -8,6 +8,7 @@ import type { SquareDirection } from "../src/model/square-grid.js";
 import {
   cellCenter,
   edgeEndpoints,
+  edgePathPlacementTransform,
   edgePathTransform,
   squareCellCenter,
   squareEdgeEndpoints,
@@ -151,6 +152,30 @@ test("blue reflection is applied in native coordinates before edge mapping", () 
   pointClose(reversedBlue, {
     x: start.x + p1.x - nativePoint.x,
     y: start.y + baselineOffset,
+  });
+});
+
+test("sign-only edge placement preserves authored perpendicular orientation", () => {
+  const start = { x: 3, y: 5 };
+  const end = { x: 3 + nativePathLength, y: 5 };
+  const nativePoint = { x: 2, y: 4 };
+  const expectedX = start.x + nativePoint.x - p0.x;
+  const baselineOffset = nativePoint.y - p0.y;
+
+  const forward = edgePathPlacementTransform(start, end, 1);
+  pointClose(transformPoint(forward, p0), start);
+  pointClose(transformPoint(forward, p1), end);
+  pointClose(transformPoint(forward, nativePoint), {
+    x: expectedX,
+    y: start.y + baselineOffset,
+  });
+
+  const reverse = edgePathPlacementTransform(start, end, -1);
+  pointClose(transformPoint(reverse, p0), end);
+  pointClose(transformPoint(reverse, p1), start);
+  pointClose(transformPoint(reverse, nativePoint), {
+    x: start.x + p1.x - nativePoint.x,
+    y: start.y - baselineOffset,
   });
 });
 

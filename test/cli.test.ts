@@ -70,6 +70,54 @@ test("generate --svg --path uses studio path data and preserves JSON stdout", as
   }
 });
 
+test("generate --svg --path --blue-path emits independent edge definitions", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const redPath = join(directory, "red.path");
+    const bluePath = join(directory, "blue.path");
+    const svgPath = join(directory, "generated.svg");
+    await writeFile(redPath, "M 0 0 C .2 -.4 .8 -.4 1 0", "utf8");
+    await writeFile(bluePath, "M 0 0 C .2 .7 .8 .7 1 0", "utf8");
+    const result = await runCli([
+      "generate", "--width", "2", "--height", "1", "--seed", "blue-svg-cli",
+      "--svg", svgPath, "--path", redPath, "--blue-path", bluePath,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["status"], "solved");
+    const svg = await readFile(svgPath, "utf8");
+    assert.match(svg, /id="tessera-edge-path-red"/);
+    assert.match(svg, /id="tessera-edge-path-blue"/);
+    assert.match(svg, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("validate accepts --blue-path without --path and retains validation status", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const boardPath = join(directory, "invalid.json");
+    const bluePath = join(directory, "blue.path");
+    const svgPath = join(directory, "invalid.svg");
+    await writeFile(boardPath, JSON.stringify({
+      width: 2,
+      height: 1,
+      cells: [{ tileType: 0, rotation: 0 }, { tileType: 0, rotation: 0 }],
+    }), "utf8");
+    await writeFile(bluePath, "M 0 0 Q .5 .8 1 0", "utf8");
+    const result = await runCli([
+      "validate", boardPath, "--svg", svgPath, "--blue-path", bluePath,
+    ]);
+    assert.equal(result.code, 1);
+    assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["valid"], false);
+    const svg = await readFile(svgPath, "utf8");
+    assert.match(svg, new RegExp(`<path id="tessera-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
+    assert.match(svg, /id="tessera-edge-path-blue"/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("validate --svg renders a rule-invalid board and retains failure status", async () => {
   const directory = await temporaryDirectory();
   try {
@@ -164,6 +212,43 @@ test("custom path option errors are early and do not create SVG output", async (
   }
 });
 
+test("blue path option errors are early and do not create SVG output", async () => {
+  const bare = await runCli(["generate", "--width", "1", "--height", "1", "--blue-path"]);
+  assert.equal(bare.code, 1);
+  assert.match(bare.stderr, /--blue-path requires a file path/);
+
+  const withoutSvg = await runCli([
+    "generate", "--width", "1", "--height", "1", "--blue-path", "blue.path",
+  ]);
+  assert.equal(withoutSvg.code, 1);
+  assert.match(withoutSvg.stderr, /--blue-path requires --svg/);
+
+  const directory = await temporaryDirectory();
+  try {
+    const svgPath = join(directory, "invalid.svg");
+    const missing = await runCli([
+      "generate", "--width", "1", "--height", "1",
+      "--svg", svgPath, "--blue-path", join(directory, "missing.path"),
+    ]);
+    assert.equal(missing.code, 1);
+    assert.match(missing.stderr, /ENOENT/);
+    await assert.rejects(access(svgPath));
+
+    const malformedPath = join(directory, "malformed-blue.path");
+    await writeFile(malformedPath, "M 0 0 Z", "utf8");
+    const malformed = await runCli([
+      "generate", "--width", "2", "--height", "2", "--timeout-ms", "0",
+      "--svg", svgPath, "--blue-path", malformedPath,
+    ]);
+    assert.equal(malformed.code, 1);
+    assert.match(malformed.stderr, /SVG command Z is not supported/);
+    assert.equal(malformed.stdout, "");
+    await assert.rejects(access(svgPath));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("unsolved generation with a valid custom path still does not create an SVG", async () => {
   const directory = await temporaryDirectory();
   try {
@@ -187,9 +272,11 @@ test("help documents SVG output for single-board commands", async () => {
   assert.equal(result.code, 0);
   assert.match(result.stdout, /validate <board\.json> \[--svg <file>\] \[--path <file>\]/);
   assert.match(result.stdout, /generate .*\[--svg <file>\] \[--path <file>\]/);
+  assert.match(result.stdout, /validate .*\[--blue-path <file>\]/);
+  assert.match(result.stdout, /generate .*\[--blue-path <file>\]/);
   assert.doesNotMatch(result.stdout, /enumerate .*--svg/);
   assert.doesNotMatch(result.stdout, /enumerate .*--path/);
-  assert.match(result.stdout, /--path requires --svg/);
+  assert.match(result.stdout, /--path and --blue-path require --svg/);
   assert.match(result.stdout, /--shape <hex\|square>/);
 });
 

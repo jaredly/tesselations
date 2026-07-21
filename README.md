@@ -60,11 +60,13 @@ studio:
 
 ```sh
 npm run tessera -- generate --width 12 --height 8 \
-  --svg board.svg --path edge.path
+  --svg board.svg --path red.path --blue-path blue.path
 ```
 
-The path file contains the path's `d` data, not a complete `<svg>` or `<path>`
-element. `--path` requires `--svg`; omitting it uses the built-in edge path.
+Each path file contains path `d` data, not a complete `<svg>` or `<path>`
+element. `--path` selects the red path and `--blue-path` selects the blue path;
+both require `--svg`. The blue option may be used without `--path`, in which
+case red remains built in. Omitting blue reflects the selected red path.
 
 Enumerate solutions as NDJSON, followed by a summary record:
 
@@ -123,6 +125,7 @@ const svg = renderBoardSvg(board);
 
 const customSvg = renderBoardSvg(board, {
   pathData: "M 0 0 C .25 -.5 .75 -.5 1 0",
+  bluePathData: "M 0 0 C .25 .35 .75 .6 1 0",
 });
 ```
 
@@ -139,6 +142,10 @@ Custom renderer path data accepts one continuous open SVG subpath made from
 absolute or relative `M`, `L`, `Q`, and `C` commands. Its distinct endpoints
 are normalized onto each tile edge, matching the draw studio's `(0,0)` to
 `(1,0)` export format.
+
+`pathData` selects red edge geometry and `bluePathData` selects independently
+authored blue geometry. If `bluePathData` is omitted, blue edges use the
+resolved red path reflected across its baseline.
 
 `tileWeights` and variety scoring are preferences, not guaranteed frequencies
 or uniform random sampling. Use `tileCountBounds` for hard minimum and maximum

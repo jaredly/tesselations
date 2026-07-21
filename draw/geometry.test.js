@@ -12,6 +12,7 @@ import {
   createBaselineNodes,
   cubicPoint,
   deleteNode,
+  edgePlacementMatrix,
   edgeMatrix,
   filterPoints,
   isHandleCollapsed,
@@ -25,6 +26,7 @@ import {
   pathControlPoints,
   previewViewBox,
   previewSystem,
+  reflectPathAcrossBaseline,
   reshapeSegment,
   segmentFromNodes,
   serializePath,
@@ -320,6 +322,52 @@ describe("baseline and preview transforms", () => {
     }
   });
 
+  test("sign-only placement preserves independently authored orientation", () => {
+    const point = { x: 0.25, y: 0.4 };
+    expectPoint(
+      transformMatrixPoint(edgePlacementMatrix({ x: 0, y: 0 }, { x: 1, y: 0 }, 1), point),
+      { x: 0.25, y: 0.4 },
+    );
+    expectPoint(
+      transformMatrixPoint(edgePlacementMatrix({ x: 0, y: 0 }, { x: 1, y: 0 }, -1), point),
+      { x: 0.75, y: -0.4 },
+    );
+  });
+
+  test("path reflection preserves commands and is involutive", () => {
+    const path = {
+      start: { x: 10, y: 20 },
+      commands: [
+        { kind: "line", end: { x: 12, y: 18 } },
+        { kind: "quadratic", control: { x: 14, y: 16 }, end: { x: 16, y: 18 } },
+        {
+          kind: "cubic",
+          control1: { x: 18, y: 22 },
+          control2: { x: 19, y: 24 },
+          end: { x: 20, y: 20 },
+        },
+      ],
+    };
+    const reflected = reflectPathAcrossBaseline(path, { x: 10, y: 20 }, { x: 20, y: 20 });
+    expect(reflected.commands.map(({ kind }) => kind)).toEqual(["line", "quadratic", "cubic"]);
+    expectPoint(reflected.commands[0].end, { x: 12, y: 22 });
+    expectPoint(reflected.commands[1].control, { x: 14, y: 24 });
+    expectPoint(reflected.commands[2].control2, { x: 19, y: 16 });
+    expect(reflectPathAcrossBaseline(
+      reflected,
+      { x: 10, y: 20 },
+      { x: 20, y: 20 },
+    )).toEqual(path);
+  });
+
+  test("reflection works across an angled baseline", () => {
+    const reflected = reflectPathAcrossBaseline({
+      start: { x: 0, y: 0 },
+      commands: [{ kind: "line", end: { x: 0, y: 1 } }],
+    }, { x: 0, y: 0 }, { x: 1, y: 1 });
+    expectPoint(reflected.commands[0].end, { x: 1, y: 0 });
+  });
+
   test("every edge transform maps normalized endpoints to the expected vertices", () => {
     for (let tileType = 0; tileType < 8; tileType += 1) {
       const edges = tileEdges(tileType);
@@ -350,6 +398,27 @@ describe("baseline and preview transforms", () => {
     expect(tallBox.every(Number.isFinite)).toBe(true);
     expect(tallBox[2]).toBeGreaterThan(baselineBox[2]);
     expect(tallBox[3]).toBeGreaterThan(baselineBox[3]);
+  });
+
+  test("shared view boxes include an independently tall blue path", () => {
+    const baseline = normalizeEditorPath(buildCompletedPath([]));
+    const tallBlue = {
+      start: { x: 0, y: 0 },
+      commands: [{
+        kind: "cubic",
+        control1: { x: 0.25, y: 3 },
+        control2: { x: 0.75, y: 3 },
+        end: { x: 1, y: 0 },
+      }],
+    };
+    for (const system of [previewSystem("hex"), SQUARE_PREVIEW_SYSTEM]) {
+      const baselineBox = previewViewBox(baseline, { system, bluePath: baseline })
+        .split(" ").map(Number);
+      const tallBox = previewViewBox(baseline, { system, bluePath: tallBlue })
+        .split(" ").map(Number);
+      expect(tallBox[2]).toBeGreaterThan(baselineBox[2]);
+      expect(tallBox[3]).toBeGreaterThan(baselineBox[3]);
+    }
   });
 
   test("square edge transforms and preview bounds use the square system", () => {

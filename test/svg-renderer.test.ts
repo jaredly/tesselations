@@ -6,7 +6,7 @@ import type { Board } from "../src/model/board.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
 import { SQUARE_SYSTEM } from "../src/model/tile.js";
 import { colors } from "../src/svg/colors.js";
-import { nativePathLength } from "../src/svg/path.js";
+import { fundamentalPath, nativePathLength } from "../src/svg/path.js";
 import { renderBoardSvg } from "../src/svg/render-board.js";
 
 function useCount(svg: string): number {
@@ -201,6 +201,59 @@ test("custom rendering is deterministic and rejects malformed path data", () => 
   const options = { pathData: "M 0 0 C .3 -.2 .7 .2 1 0" } as const;
   assert.equal(renderBoardSvg(board, options), renderBoardSvg(board, options));
   assert.throws(() => renderBoardSvg(board, { pathData: "M 0 0 Z" }), /not supported/);
+  assert.throws(() => renderBoardSvg(board, { bluePathData: "M 0 0 Z" }), /not supported/);
+});
+
+test("explicit blue path data uses separate definitions without a second reflection", () => {
+  const board: Board = { width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] };
+  const svg = renderBoardSvg(board, {
+    pathData: "M 0 0 L .5 -.25 L 1 0",
+    bluePathData: "M 0 0 L .5 .75 L 1 0",
+  });
+
+  assert.match(svg, /<path id="tessera-edge-path-red" d="M [^"]+ L [^"]+"\/>/);
+  assert.match(svg, /<path id="tessera-edge-path-blue" d="M [^"]+ L [^"]+"\/>/);
+  assert.match(svg, /href="#tessera-edge-path-red"[^>]+data-color="red"/);
+  assert.match(svg, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
+  assert.doesNotMatch(svg, /<path id="tessera-edge-path" /);
+
+  const blueDefinition = svg.match(/id="tessera-edge-path-blue" d="([^"]+)"/)?.[1];
+  assert.match(blueDefinition ?? "", /L 6\.209609495,-?\d+/);
+  const blueMidpointY = Number(blueDefinition?.match(/L [^,]+,([^ ]+)/)?.[1]);
+  assert.ok(blueMidpointY > -7.888353);
+});
+
+test("explicit blue geometry drives fill contours and viewBox bounds", () => {
+  const board: Board = { width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] };
+  const baseline = renderBoardSvg(board, {
+    pathData: "M 0 0 L 1 0",
+    bluePathData: "M 0 0 L 1 0",
+  });
+  const tallBlue = renderBoardSvg(board, {
+    pathData: "M 0 0 L 1 0",
+    bluePathData: "M 0 0 C .25 3 .75 3 1 0",
+  });
+  const baselineFill = baseline.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
+  const tallFill = tallBlue.match(/data-tile-fill="true"[^>]+ d="([^"]+)"/)?.[1];
+  const baselineViewBox = baseline.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  const tallViewBox = tallBlue.match(/viewBox="([^"]+)"/)?.[1]?.split(" ").map(Number);
+  assert.notEqual(tallFill, baselineFill);
+  assert.ok((tallViewBox?.[2] ?? 0) > (baselineViewBox?.[2] ?? Infinity));
+  assert.ok((tallViewBox?.[3] ?? 0) > (baselineViewBox?.[3] ?? Infinity));
+});
+
+test("explicit blue works without custom red and remains deterministic for square boards", () => {
+  const board: Board = {
+    shape: "square",
+    width: 1,
+    height: 1,
+    cells: [{ tileType: 0, rotation: 0 }],
+  };
+  const options = { bluePathData: "M 0 0 C .2 .6 .8 .6 1 0" } as const;
+  const first = renderBoardSvg(board, options);
+  assert.equal(first, renderBoardSvg(board, options));
+  assert.match(first, new RegExp(`<path id="tessera-edge-path-red" d="${fundamentalPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"/>`));
+  assert.match(first, /href="#tessera-edge-path-blue"[^>]+data-color="blue"/);
 });
 
 test("one square tile emits a four-sided fill and four outlines", () => {

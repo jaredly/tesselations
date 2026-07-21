@@ -125,11 +125,11 @@ function printJson(value: unknown): void {
 function usage(): string {
   return [
     "Usage:",
-    "  tessera validate <board.json> [--svg <file>] [--path <file>]",
-    "  tessera generate [--shape <hex|square>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>]",
+    "  tessera validate <board.json> [--svg <file>] [--path <file>] [--blue-path <file>]",
+    "  tessera generate [--shape <hex|square>] --width <n> --height <n> [--seed <seed>] [--partial <board.json>] [--svg <file>] [--path <file>] [--blue-path <file>]",
     "  tessera enumerate [--shape <hex|square>] --width <n> --height <n> [--max-solutions <n>] [--seed <seed>]",
     "",
-    "  --path requires --svg and supplies studio-exported SVG path data",
+    "  --path and --blue-path require --svg and supply studio-exported red and blue SVG path data",
   ].join("\n");
 }
 
@@ -141,15 +141,30 @@ interface SvgOutputOptions {
 async function svgOutputOptions(parsed: ParsedArguments): Promise<SvgOutputOptions> {
   const outputPath = fileFlag(parsed.flags, "svg");
   const customPath = fileFlag(parsed.flags, "path");
-  if (customPath === undefined) {
+  const customBluePath = fileFlag(parsed.flags, "blue-path");
+  if (customPath === undefined && customBluePath === undefined) {
     return { ...(outputPath === undefined ? {} : { outputPath }), renderOptions: {} };
   }
   if (outputPath === undefined) {
-    throw new Error("--path requires --svg");
+    throw new Error(customPath !== undefined ? "--path requires --svg" : "--blue-path requires --svg");
   }
-  const pathData = await readFile(customPath, "utf8");
-  parseOpenPathData(pathData);
-  return { outputPath, renderOptions: { pathData } };
+  const pathData = customPath === undefined ? undefined : await readFile(customPath, "utf8");
+  const bluePathData = customBluePath === undefined
+    ? undefined
+    : await readFile(customBluePath, "utf8");
+  if (pathData !== undefined) {
+    parseOpenPathData(pathData);
+  }
+  if (bluePathData !== undefined) {
+    parseOpenPathData(bluePathData);
+  }
+  return {
+    outputPath,
+    renderOptions: {
+      ...(pathData === undefined ? {} : { pathData }),
+      ...(bluePathData === undefined ? {} : { bluePathData }),
+    },
+  };
 }
 
 async function runValidate(parsed: ParsedArguments): Promise<number> {

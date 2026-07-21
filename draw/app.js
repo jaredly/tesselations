@@ -8,7 +8,7 @@ import {
   collapseHandle,
   createBaselineNodes,
   deleteNode,
-  edgeMatrix,
+  edgePlacementMatrix,
   filterPoints,
   isHandleCollapsed,
   mapPointBetweenBaselines,
@@ -20,6 +20,7 @@ import {
   orientPointsTowardA,
   previewSystem,
   previewViewBox,
+  reflectPathAcrossBaseline,
   reshapeSegment,
   segmentFromNodes,
   serializePath,
@@ -40,6 +41,8 @@ const editorPath = document.querySelector("#editor-path");
 const editorHeading = document.querySelector("#editor-heading");
 const editorDescription = document.querySelector("#editor-description");
 const editorBounds = document.querySelector("#editor-bounds");
+const redSideButton = document.querySelector("#red-side-button");
+const blueSideButton = document.querySelector("#blue-side-button");
 const segmentHitLayer = document.querySelector("#segment-hit-layer");
 const handleLineLayer = document.querySelector("#handle-line-layer");
 const handleLayer = document.querySelector("#handle-layer");
@@ -56,6 +59,8 @@ const clearButton = document.querySelector("#clear-button");
 const drawStatus = document.querySelector("#draw-status");
 const pathDataButton = document.querySelector("#path-data-button");
 const pathDialog = document.querySelector("#path-dialog");
+const pathDialogTitle = document.querySelector("#path-dialog-title");
+const pathDataLabel = document.querySelector("#path-data-label");
 const pathData = document.querySelector("#path-data");
 const pathDataDescription = document.querySelector("#path-data-description");
 const importButton = document.querySelector("#import-button");
@@ -65,14 +70,32 @@ const dialogStatus = document.querySelector("#dialog-status");
 const state = {
   shape: "hex",
   mode: "path",
-  nodes: createBaselineNodes(),
-  rawPoints: [],
+  activeColor: "red",
+  paths: {
+    red: {
+      path: { nodes: createBaselineNodes() },
+      draw: { rawPoints: [] },
+    },
+    blue: { path: null, draw: null },
+  },
+  histories: {
+    red: {
+      path: { past: [], future: [] },
+      draw: { past: [], future: [] },
+    },
+    blue: {
+      path: { past: [], future: [] },
+      draw: { past: [], future: [] },
+    },
+  },
   interaction: null,
   framePending: false,
   deleteMode: false,
   touchControlsAvailable: globalThis.matchMedia?.("(pointer: coarse)").matches ?? false,
-  history: { past: [], future: [] },
-  normalizedPathData: "M 0 0 C 0 0 1 0 1 0",
+  normalizedPathData: {
+    red: "M 0 0 C 0 0 1 0 1 0",
+    blue: "M 0 0 C 0 0 1 0 1 0",
+  },
   pathDataDirty: false,
   lastTouchTap: null,
   suppressDblClickUntil: 0,
@@ -133,9 +156,17 @@ function createPreviews() {
       preserveAspectRatio: "xMidYMid meet",
     });
     const defs = svgElement("defs");
-    const sourceId = `${state.shape}-tile-path-${tileType}`;
-    const source = svgElement("path", { id: sourceId, d: state.normalizedPathData });
-    defs.append(source);
+    const redSourceId = `${state.shape}-tile-path-red-${tileType}`;
+    const blueSourceId = `${state.shape}-tile-path-blue-${tileType}`;
+    const redSource = svgElement("path", {
+      id: redSourceId,
+      d: state.normalizedPathData.red,
+    });
+    const blueSource = svgElement("path", {
+      id: blueSourceId,
+      d: state.normalizedPathData.blue,
+    });
+    defs.append(redSource, blueSource);
     svg.append(defs, svgElement("polygon", { class: "preview-guide", points: previewPoints(system) }));
 
     const edges = tileEdges(tileType, system);
@@ -144,10 +175,10 @@ function createPreviews() {
       const start = system.vertices[direction];
       const end = system.vertices[(direction + 1) % system.vertices.length];
       svg.append(svgElement("use", {
-        href: `#${sourceId}`,
+        href: `#${label.color === "blue" ? blueSourceId : redSourceId}`,
         class: "preview-edge",
         stroke: STROKE_COLORS[label.color],
-        transform: matrixAttribute(edgeMatrix(start, end, label.color, label.sign)),
+        transform: matrixAttribute(edgePlacementMatrix(start, end, label.sign)),
         "data-tile-type": tileType,
         "data-edge": direction,
         "data-color": label.color,
@@ -159,18 +190,71 @@ function createPreviews() {
     caption.textContent = `Type ${tileType}`;
     figure.append(svg, caption);
     tileGrid.append(figure);
-    previewSources.push(source);
+    previewSources.push({ red: redSource, blue: blueSource });
     previewSvgs.push(svg);
   }
 }
 
-function currentPath() {
-  if (state.mode === "path") {
-    return nodesToPath(state.nodes);
+function pathState(color = state.activeColor, mode = state.mode) {
+  return state.paths[color][mode];
+}
+
+function setPathState(value, color = state.activeColor, mode = state.mode) {
+  state.paths[color][mode] = value;
+}
+
+function activeHistory() {
+  return state.histories[state.activeColor][state.mode];
+}
+
+function currentPath(color = state.activeColor) {
+  const current = pathState(color);
+  if (color === "blue" && current === null) {
+    return reflectPathAcrossBaseline(currentPath("red"), POINT_A, POINT_B);
   }
-  const filtered = filterPoints(state.rawPoints, SAMPLE_DISTANCE);
+  if (state.mode === "path") {
+    return nodesToPath(current.nodes);
+  }
+  const filtered = filterPoints(current.rawPoints, SAMPLE_DISTANCE);
   const oriented = orientPointsTowardA(filtered, POINT_A);
   return buildCompletedPath(oriented);
+}
+
+function currentNodes(color = state.activeColor) {
+  const current = pathState(color, "path");
+  if (current !== null) {
+    return current.nodes;
+  }
+  return parsePathDataToNodes(serializePath(
+    reflectPathAcrossBaseline(nodesToPath(state.paths.red.path.nodes), POINT_A, POINT_B),
+  ));
+}
+
+function ensureExplicitBlue() {
+  if (state.activeColor !== "blue" || pathState() !== null) {
+    return;
+  }
+  setPathState(state.mode === "path"
+    ? { nodes: cloneNodes(currentNodes("blue")) }
+    : { rawPoints: [] });
+}
+
+function activeNodes() {
+  return currentNodes(state.activeColor);
+}
+
+function setActiveNodes(nodes) {
+  ensureExplicitBlue();
+  pathState().nodes = nodes;
+}
+
+function activeRawPoints() {
+  return pathState()?.rawPoints ?? [];
+}
+
+function setActiveRawPoints(rawPoints) {
+  ensureExplicitBlue();
+  pathState().rawPoints = rawPoints;
 }
 
 function segmentPathData(segment) {
@@ -197,18 +281,20 @@ function renderPathOverlays() {
     return;
   }
 
-  for (let segmentIndex = 0; segmentIndex < state.nodes.length - 1; segmentIndex += 1) {
+  const nodes = activeNodes();
+
+  for (let segmentIndex = 0; segmentIndex < nodes.length - 1; segmentIndex += 1) {
     segmentHitLayer.append(svgElement("path", {
       class: "segment-hit",
-      d: segmentPathData(segmentFromNodes(state.nodes, segmentIndex)),
+      d: segmentPathData(segmentFromNodes(nodes, segmentIndex)),
       "data-edit-kind": "curve",
       "data-segment-index": segmentIndex,
     }));
   }
 
-  for (let nodeIndex = 0; nodeIndex < state.nodes.length; nodeIndex += 1) {
-    const node = state.nodes[nodeIndex];
-    if (nodeIndex > 0 && nodeIndex < state.nodes.length - 1) {
+  for (let nodeIndex = 0; nodeIndex < nodes.length; nodeIndex += 1) {
+    const node = nodes[nodeIndex];
+    if (nodeIndex > 0 && nodeIndex < nodes.length - 1) {
       anchorLayer.append(
         svgElement("circle", {
           class: "anchor-point",
@@ -263,12 +349,15 @@ function renderPathOverlays() {
 
 function updateControls() {
   const pathMode = state.mode === "path";
+  const history = activeHistory();
+  redSideButton?.setAttribute("aria-pressed", String(state.activeColor === "red"));
+  blueSideButton?.setAttribute("aria-pressed", String(state.activeColor === "blue"));
   pathModeButton?.setAttribute("aria-pressed", String(pathMode));
   drawModeButton?.setAttribute("aria-pressed", String(!pathMode));
   hexShapeButton?.setAttribute("aria-pressed", String(state.shape === "hex"));
   squareShapeButton?.setAttribute("aria-pressed", String(state.shape === "square"));
-  undoButton && (undoButton.disabled = state.history.past.length === 0);
-  redoButton && (redoButton.disabled = state.history.future.length === 0);
+  undoButton && (undoButton.disabled = history.past.length === 0);
+  redoButton && (redoButton.disabled = history.future.length === 0);
   if (deleteModeButton) {
     deleteModeButton.hidden = !pathMode || !state.touchControlsAvailable;
     deleteModeButton.setAttribute("aria-pressed", String(state.deleteMode));
@@ -276,41 +365,47 @@ function updateControls() {
   editor?.classList.toggle("mode-path", pathMode);
   editor?.classList.toggle("mode-draw", !pathMode);
   editor?.classList.toggle("mode-delete", pathMode && state.deleteMode);
+  editor?.setAttribute("data-active-color", state.activeColor);
   if (editorHeading) {
-    editorHeading.textContent = pathMode ? "Edit path" : "Draw path";
+    editorHeading.textContent = `${pathMode ? "Edit" : "Draw"} ${state.activeColor} path`;
   }
   if (editorDescription) {
     editorDescription.textContent = pathMode
-      ? "Edit a cubic path by moving anchors, controls, or the curve itself."
-      : "Draw a freehand path. The endpoint nearest A becomes the start.";
+      ? `Edit the ${state.activeColor} cubic path by moving anchors, controls, or the curve itself.`
+      : `Draw the ${state.activeColor} freehand path. The endpoint nearest A becomes the start.`;
   }
   if (pathDataDescription) {
     pathDataDescription.textContent = pathMode
-      ? "Path mode imports editable M, L, Q, and C commands exactly."
-      : "Draw mode samples browser-supported SVG path data into a freehand path.";
+      ? `${state.activeColor === "red" ? "Red" : "Blue"} path mode imports editable M, L, Q, and C commands exactly.`
+      : `${state.activeColor === "red" ? "Red" : "Blue"} draw mode samples browser-supported SVG path data into a freehand path.`;
   }
 }
 
 function render() {
   state.framePending = false;
-  const path = currentPath();
-  const normalized = normalizeEditorPath(path);
-  state.normalizedPathData = serializePath(normalized);
-  editorPath?.setAttribute("d", serializePath(path));
+  const redPath = currentPath("red");
+  const bluePath = currentPath("blue");
+  const normalizedRed = normalizeEditorPath(redPath);
+  const normalizedBlue = normalizeEditorPath(bluePath);
+  state.normalizedPathData.red = serializePath(normalizedRed);
+  state.normalizedPathData.blue = serializePath(normalizedBlue);
+  editorPath?.setAttribute("d", serializePath(currentPath()));
   renderPathOverlays();
 
-  const viewBox = previewViewBox(normalized, {
+  const viewBox = previewViewBox(normalizedRed, {
+    bluePath: normalizedBlue,
     strokeWidth: PREVIEW_STROKE_WIDTH,
     system: previewSystem(state.shape),
   });
   for (const source of previewSources) {
-    source.setAttribute("d", state.normalizedPathData);
+    source.red.setAttribute("d", state.normalizedPathData.red);
+    source.blue.setAttribute("d", state.normalizedPathData.blue);
   }
   for (const svg of previewSvgs) {
     svg.setAttribute("viewBox", viewBox);
   }
   if (pathDialog?.open && !state.pathDataDirty && pathData) {
-    pathData.value = state.normalizedPathData;
+    pathData.value = state.normalizedPathData[state.activeColor];
   }
   updateControls();
 }
@@ -338,9 +433,10 @@ function cloneRawPoints(points) {
 }
 
 function activeSnapshot() {
+  const current = pathState();
   return state.mode === "path"
-    ? { mode: "path", nodes: cloneNodes(state.nodes) }
-    : { mode: "draw", rawPoints: cloneRawPoints(state.rawPoints) };
+    ? { mode: "path", nodes: current === null ? null : cloneNodes(current.nodes) }
+    : { mode: "draw", rawPoints: current === null ? null : cloneRawPoints(current.rawPoints) };
 }
 
 function snapshotsEqual(left, right) {
@@ -349,9 +445,9 @@ function snapshotsEqual(left, right) {
 
 function restoreSnapshot(snapshot) {
   if (snapshot.mode === "path") {
-    state.nodes = cloneNodes(snapshot.nodes);
+    setPathState(snapshot.nodes === null ? null : { nodes: cloneNodes(snapshot.nodes) });
   } else {
-    state.rawPoints = cloneRawPoints(snapshot.rawPoints);
+    setPathState(snapshot.rawPoints === null ? null : { rawPoints: cloneRawPoints(snapshot.rawPoints) });
   }
 }
 
@@ -360,28 +456,31 @@ function commitHistory(before) {
   if (before.mode !== state.mode || snapshotsEqual(before, after)) {
     return false;
   }
-  state.history.past.push(before);
-  state.history.future = [];
+  const history = activeHistory();
+  history.past.push(before);
+  history.future = [];
   return true;
 }
 
 function undo() {
-  const previous = state.history.past.pop();
+  const history = activeHistory();
+  const previous = history.past.pop();
   if (!previous) {
     return;
   }
-  state.history.future.push(activeSnapshot());
+  history.future.push(activeSnapshot());
   restoreSnapshot(previous);
   setStatus("Undone");
   render();
 }
 
 function redo() {
-  const next = state.history.future.pop();
+  const history = activeHistory();
+  const next = history.future.pop();
   if (!next) {
     return;
   }
-  state.history.past.push(activeSnapshot());
+  history.past.push(activeSnapshot());
   restoreSnapshot(next);
   setStatus("Redone");
   render();
@@ -397,17 +496,10 @@ function switchMode(mode) {
   if ((mode !== "path" && mode !== "draw") || mode === state.mode) {
     return;
   }
-  if (state.interaction) {
-    const interaction = state.interaction;
-    state.interaction = null;
-    releaseInteractionPointer(interaction);
-  }
+  cancelInteraction();
   state.mode = mode;
-  state.nodes = createBaselineNodes();
-  state.rawPoints = [];
   state.deleteMode = false;
   state.lastTouchTap = null;
-  state.history = { past: [], future: [] };
   state.pathDataDirty = false;
   setStatus(mode === "path" ? "Path mode" : "Draw mode");
   render();
@@ -423,8 +515,21 @@ function cancelInteraction() {
   if (interaction.kind === "draw") {
     restoreSnapshot(interaction.before);
   } else {
-    state.nodes = cloneNodes(interaction.startNodes);
+    restoreSnapshot(interaction.before);
   }
+}
+
+function switchColor(color) {
+  if ((color !== "red" && color !== "blue") || color === state.activeColor) {
+    return;
+  }
+  cancelInteraction();
+  state.activeColor = color;
+  state.deleteMode = false;
+  state.lastTouchTap = null;
+  state.pathDataDirty = false;
+  setStatus(color === "red" ? "Editing red" : "Editing blue");
+  render();
 }
 
 function switchShape(shape) {
@@ -474,10 +579,10 @@ function deleteTarget(target) {
   const before = activeSnapshot();
   try {
     if (kind === "anchor") {
-      state.nodes = deleteNode(state.nodes, Number(target.dataset.nodeIndex));
+      setActiveNodes(deleteNode(activeNodes(), Number(target.dataset.nodeIndex)));
       setStatus("Point deleted");
     } else if (kind === "incoming" || kind === "outgoing") {
-      state.nodes = collapseHandle(state.nodes, Number(target.dataset.nodeIndex), kind);
+      setActiveNodes(collapseHandle(activeNodes(), Number(target.dataset.nodeIndex), kind));
       setStatus("Control deleted");
     } else {
       return false;
@@ -493,7 +598,7 @@ function deleteTarget(target) {
 
 function beginDrawInteraction(event, point) {
   const before = activeSnapshot();
-  state.rawPoints = [point];
+  setActiveRawPoints([point]);
   state.interaction = {
     pointerId: event.pointerId,
     pointerType: event.pointerType,
@@ -513,8 +618,9 @@ function beginPathInteraction(event, point, target) {
   const segmentIndex = Number(target.dataset.segmentIndex);
   const nodeIndex = Number(target.dataset.nodeIndex);
   let t = null;
+  const nodes = activeNodes();
   if (kind === "curve") {
-    t = closestCubicParameter(segmentFromNodes(state.nodes, segmentIndex), point);
+    t = closestCubicParameter(segmentFromNodes(nodes, segmentIndex), point);
   }
   state.interaction = {
     pointerId: event.pointerId,
@@ -525,7 +631,8 @@ function beginPathInteraction(event, point, target) {
     t,
     startPointer: point,
     startClient: { x: event.clientX, y: event.clientY },
-    startNodes: cloneNodes(state.nodes),
+    startNodes: cloneNodes(nodes),
+    before: activeSnapshot(),
     dragStarted: false,
   };
   editor.setPointerCapture(event.pointerId);
@@ -563,17 +670,19 @@ function appendMovePoint(event) {
   if (!point) {
     return;
   }
-  const previous = state.rawPoints[state.rawPoints.length - 1];
+  const rawPoints = activeRawPoints();
+  const previous = rawPoints[rawPoints.length - 1];
   if (!previous || Math.hypot(point.x - previous.x, point.y - previous.y) >= SAMPLE_DISTANCE) {
-    state.rawPoints.push(point);
+    rawPoints.push(point);
   }
 }
 
 function appendFinalPoint(event) {
   const point = editorPoint(event);
-  const previous = state.rawPoints[state.rawPoints.length - 1];
+  const rawPoints = activeRawPoints();
+  const previous = rawPoints[rawPoints.length - 1];
   if (point && (!previous || previous.x !== point.x || previous.y !== point.y)) {
-    state.rawPoints.push(point);
+    rawPoints.push(point);
   }
 }
 
@@ -598,27 +707,27 @@ function updatePathInteraction(event, interaction) {
   };
   try {
     if (interaction.kind === "anchor") {
-      state.nodes = moveAnchor(interaction.startNodes, interaction.nodeIndex, delta);
+      setActiveNodes(moveAnchor(interaction.startNodes, interaction.nodeIndex, delta));
       setStatus("Moving point");
     } else if (interaction.kind === "incoming" || interaction.kind === "outgoing") {
       const original = interaction.startNodes[interaction.nodeIndex][interaction.kind];
-      state.nodes = moveHandle(interaction.startNodes, interaction.nodeIndex, interaction.kind, {
+      setActiveNodes(moveHandle(interaction.startNodes, interaction.nodeIndex, interaction.kind, {
         x: original.x + delta.x,
         y: original.y + delta.y,
-      });
+      }));
       setStatus("Moving control");
     } else if (interaction.kind === "curve") {
-      state.nodes = reshapeSegment(
+      setActiveNodes(reshapeSegment(
         interaction.startNodes,
         interaction.segmentIndex,
         interaction.t,
         delta,
-      );
+      ));
       setStatus("Reshaping curve");
     }
   } catch (error) {
     if (error instanceof RangeError) {
-      state.nodes = cloneNodes(interaction.startNodes);
+      setActiveNodes(cloneNodes(interaction.startNodes));
       setStatus("Move closer to the curve center");
     } else {
       throw error;
@@ -650,10 +759,10 @@ function insertAtEvent(event, segmentIndex) {
   if (!point || !Number.isInteger(segmentIndex)) {
     return false;
   }
-  const t = closestCubicParameter(segmentFromNodes(state.nodes, segmentIndex), point);
+  const t = closestCubicParameter(segmentFromNodes(activeNodes(), segmentIndex), point);
   const before = activeSnapshot();
   try {
-    state.nodes = splitSegment(state.nodes, segmentIndex, t);
+    setActiveNodes(splitSegment(activeNodes(), segmentIndex, t));
   } catch {
     return false;
   }
@@ -702,10 +811,10 @@ function finishPointer(event, cancelled) {
     commitHistory(interaction.before);
     needsRender = true;
   } else if (cancelled) {
-    state.nodes = cloneNodes(interaction.startNodes);
+    restoreSnapshot(interaction.before);
     needsRender = true;
   } else if (interaction.dragStarted) {
-    commitHistory({ mode: "path", nodes: interaction.startNodes });
+    commitHistory(interaction.before);
     needsRender = true;
   } else {
     handleTouchTap(event, interaction);
@@ -724,7 +833,7 @@ editor?.addEventListener("lostpointercapture", (event) => {
     const interaction = state.interaction;
     state.interaction = null;
     if (interaction.kind !== "draw") {
-      state.nodes = cloneNodes(interaction.startNodes);
+      restoreSnapshot(interaction.before);
     }
     setStatus("Cancelled");
     scheduleRender();
@@ -750,6 +859,8 @@ editor?.addEventListener("contextmenu", (event) => {
 
 pathModeButton?.addEventListener("click", () => switchMode("path"));
 drawModeButton?.addEventListener("click", () => switchMode("draw"));
+redSideButton?.addEventListener("click", () => switchColor("red"));
+blueSideButton?.addEventListener("click", () => switchColor("blue"));
 hexShapeButton?.addEventListener("click", () => switchShape("hex"));
 squareShapeButton?.addEventListener("click", () => switchShape("square"));
 undoButton?.addEventListener("click", undo);
@@ -779,14 +890,16 @@ document.addEventListener("keydown", (event) => {
 
 clearButton?.addEventListener("click", () => {
   const before = activeSnapshot();
-  if (state.mode === "path") {
-    state.nodes = createBaselineNodes();
+  if (state.activeColor === "blue") {
+    setPathState(null);
+  } else if (state.mode === "path") {
+    setPathState({ nodes: createBaselineNodes() });
   } else {
-    state.rawPoints = [];
+    setPathState({ rawPoints: [] });
   }
   state.deleteMode = false;
   commitHistory(before);
-  setStatus("Cleared");
+  setStatus(state.activeColor === "blue" ? "Using red mirror" : "Cleared");
   render();
 });
 
@@ -794,7 +907,14 @@ pathDataButton?.addEventListener("click", () => {
   if (!pathDialog || !pathData) {
     return;
   }
-  pathData.value = state.normalizedPathData;
+  pathData.value = state.normalizedPathData[state.activeColor];
+  const colorName = state.activeColor === "red" ? "Red" : "Blue";
+  if (pathDialogTitle) {
+    pathDialogTitle.textContent = `${colorName} path data`;
+  }
+  if (pathDataLabel) {
+    pathDataLabel.textContent = `Normalized ${state.activeColor} SVG path`;
+  }
   state.pathDataDirty = false;
   setDialogStatus("");
   pathDialog.showModal();
@@ -870,9 +990,9 @@ importButton?.addEventListener("click", () => {
   const before = activeSnapshot();
   try {
     if (state.mode === "path") {
-      state.nodes = parsePathDataToNodes(pathData.value);
+      setPathState({ nodes: parsePathDataToNodes(pathData.value) });
     } else {
-      state.rawPoints = importedPoints(pathData.value);
+      setPathState({ rawPoints: importedPoints(pathData.value) });
     }
     state.deleteMode = false;
     state.pathDataDirty = false;

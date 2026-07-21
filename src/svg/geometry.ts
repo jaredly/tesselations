@@ -211,6 +211,23 @@ export function edgePathTransform(
   );
 }
 
+export function edgePathPlacementTransform(
+  start: Point,
+  end: Point,
+  sign: BoundarySign,
+): Matrix {
+  const reversal = sign === -1
+    ? multiply(
+      translate(p0.x + p1.x, p0.y + p1.y),
+      scale(-1, -1),
+    )
+    : scale(1, 1);
+  return multiply(
+    baselineToEdge(p0, p1, start, end),
+    reversal,
+  );
+}
+
 export function transformBounds(bounds: Bounds, matrix: Matrix): Bounds {
   const corners = [
     transformPoint(matrix, { x: bounds.minX, y: bounds.minY }),

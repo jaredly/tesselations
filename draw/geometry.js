@@ -276,6 +276,28 @@ export function normalizeEditorPath(path, pointA = POINT_A, pointB = POINT_B) {
   ));
 }
 
+export function reflectPathAcrossBaseline(path, start, end) {
+  if (!isFinitePoint(start) || !isFinitePoint(end) || pointsEqual(start, end)) {
+    throw new TypeError("reflection baseline endpoints must be distinct finite points");
+  }
+  return transformPath(path, (point) => {
+    const local = mapPointBetweenBaselines(
+      point,
+      start,
+      end,
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    );
+    return mapPointBetweenBaselines(
+      { x: local.x, y: -local.y },
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      start,
+      end,
+    );
+  });
+}
+
 function bitSign(tileType, bit) {
   return (tileType & (1 << bit)) === 0 ? -1 : 1;
 }
@@ -367,6 +389,23 @@ export function edgeMatrix(start, end, color, sign) {
     return { a: -dx, b: -dy, c: dy, d: -dx, e: end.x, f: end.y };
   }
   return { a: -dx, b: -dy, c: -dy, d: dx, e: end.x, f: end.y };
+}
+
+export function edgePlacementMatrix(start, end, sign) {
+  if (!isFinitePoint(start) || !isFinitePoint(end)) {
+    throw new TypeError("edge endpoints must contain finite coordinates");
+  }
+  if (sign !== -1 && sign !== 1) {
+    throw new RangeError("edge sign must be -1 or 1");
+  }
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (dx * dx + dy * dy <= 0) {
+    throw new RangeError("edge endpoints must be distinct");
+  }
+  return sign === 1
+    ? { a: dx, b: dy, c: -dy, d: dx, e: start.x, f: start.y }
+    : { a: -dx, b: -dy, c: dy, d: -dx, e: end.x, f: end.y };
 }
 
 export function transformMatrixPoint(matrix, point) {
@@ -672,12 +711,20 @@ export function reshapeSegment(nodes, segmentIndex, t, delta) {
 
 export function previewViewBox(
   path,
-  { padding = 0.14, strokeWidth = 0.045, system = HEX_PREVIEW_SYSTEM } = {},
+  {
+    bluePath = reflectPathAcrossBaseline(path, { x: 0, y: 0 }, { x: 1, y: 0 }),
+    padding = 0.14,
+    strokeWidth = 0.045,
+    system = HEX_PREVIEW_SYSTEM,
+  } = {},
 ) {
   if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(strokeWidth) || strokeWidth < 0) {
     throw new RangeError("preview padding and stroke width must be non-negative");
   }
-  const sourcePoints = pathControlPoints(path);
+  const sourcePoints = {
+    red: pathControlPoints(path),
+    blue: pathControlPoints(bluePath),
+  };
   const xs = system.vertices.map(({ x }) => x);
   const ys = system.vertices.map(({ y }) => y);
   let minX = Math.min(...xs);
@@ -691,8 +738,8 @@ export function previewViewBox(
       const start = system.vertices[direction];
       const end = system.vertices[(direction + 1) % system.vertices.length];
       const label = edges[direction];
-      const matrix = edgeMatrix(start, end, label.color, label.sign);
-      for (const sourcePoint of sourcePoints) {
+      const matrix = edgePlacementMatrix(start, end, label.sign);
+      for (const sourcePoint of sourcePoints[label.color]) {
         const point = transformMatrixPoint(matrix, sourcePoint);
         minX = Math.min(minX, point.x);
         minY = Math.min(minY, point.y);

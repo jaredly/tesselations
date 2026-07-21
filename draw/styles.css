@@ -48,9 +48,15 @@ button {
 
 .toolbar-controls,
 .toolbar-actions,
-.mode-control {
+.mode-control,
+.editor-heading-controls {
   display: flex;
   align-items: center;
+}
+
+.editor-heading-controls {
+  min-width: 0;
+  gap: 12px;
 }
 
 .toolbar-controls {
@@ -81,6 +87,18 @@ button {
   color: #202428;
   box-shadow: 0 1px 2px rgb(32 36 40 / 18%);
   font-weight: 650;
+}
+
+.side-button {
+  min-width: 52px;
+}
+
+#red-side-button[aria-pressed="true"] {
+  color: #a22b26;
+}
+
+#blue-side-button[aria-pressed="true"] {
+  color: #1769aa;
 }
 
 h1,
@@ -239,6 +257,14 @@ textarea:focus-visible,
   stroke-linejoin: round;
   stroke-width: 3;
   pointer-events: none;
+}
+
+.path-editor[data-active-color="red"] .editor-path {
+  stroke: #a22b26;
+}
+
+.path-editor[data-active-color="blue"] .editor-path {
+  stroke: #1769aa;
 }
 
 .segment-hit {
@@ -458,6 +484,15 @@ textarea:focus-visible,
 
   .toolbar-actions .icon-button {
     flex: 0 0 34px;
+  }
+
+  .editor-region .section-heading {
+    align-items: flex-start;
+  }
+
+  .editor-heading-controls {
+    flex-wrap: wrap;
+    gap: 6px 10px;
   }
 
   .tile-grid {
