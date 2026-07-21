@@ -1,5 +1,4 @@
-import { generateBoard } from "../src/solver/generate.ts";
-import { renderBoardSvg } from "../src/svg/render-board.ts";
+import { generateBoard, renderBoardSvg } from "tessera";
 
 const PREVIEW_SIZE = 10;
 

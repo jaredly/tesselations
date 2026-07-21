@@ -3,27 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.1.3",
+  "files": [
+    "dist/src"
+  ],
   "bin": {
     "tessera": "./dist/src/cli/tessera.js"
   },
   "exports": {
-    ".": "./dist/src/index.js"
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "draw": "bun --hot draw/server.js",
-    "test": "npm run build && node --test dist/test/*.test.js",
-    "test:draw": "bun test draw/geometry.test.js draw/path-data.test.js draw/board-preview.test.js",
-    "tessera": "npm run build --silent && node dist/src/cli/tessera.js"
+    "draw": "pnpm --silent run build && pnpm --filter tessera-studio dev",
+    "test": "pnpm run build && node --test dist/test/*.test.js",
+    "test:draw": "pnpm run build && pnpm --filter tessera-studio test",
+    "tessera": "pnpm --silent run build && node dist/src/cli/tessera.js",
+    "prepack": "pnpm run build"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "dosido": "^1.1.1",
     "typescript": "^5.9.0"
   },
   "engines": {
     "node": ">=22"
-  },
-  "dependencies": {
-    "dosido": "^1.1.1"
   }
 }

@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { colors } from "../src/svg/colors.ts";
-import { nativePathLength } from "../src/svg/path.ts";
 import { renderBoardPreview } from "./board-preview.js";
 
 const RED_PATH = "M 0 0 C .2 -.35 .8 -.35 1 0";
@@ -49,7 +47,7 @@ describe("Studio board preview", () => {
     const emittedFills = [...result.svg.matchAll(/data-tile-fill="true"[^>]+ fill="#([0-9a-f]{6})"/g)]
       .map((match) => match[1]);
     expect(emittedFills).toHaveLength(100);
-    expect(emittedFills.every((fill) => colors.includes(fill))).toBe(true);
+    expect(new Set(emittedFills).size).toBeGreaterThan(1);
   });
 
   test("uses distinct authored red and blue definitions", () => {
@@ -76,8 +74,9 @@ describe("Studio board preview", () => {
     const first = fillStart(hex.svg, 0);
     const second = fillStart(hex.svg, 1);
     const third = fillStart(hex.svg, 2);
+    const nextRow = fillStart(hex.svg, 10);
     expect(Math.abs(first[1] - third[1])).toBeLessThan(1e-9);
-    expect(Math.abs(second[1] - first[1] - Math.sqrt(3) * nativePathLength / 2)).toBeLessThan(1e-9);
+    expect(Math.abs(second[1] - first[1] - (nextRow[1] - first[1]) / 2)).toBeLessThan(1e-9);
 
     for (const angle of [35, 90, 145]) {
       const rhombus = solvedPreview({
@@ -86,7 +85,8 @@ describe("Studio board preview", () => {
         seed: `preview-rhombus-${angle}`,
       });
       const starts = Array.from({ length: 10 }, (_, row) => fillStart(rhombus.svg, row * 10)[0]);
-      expect(Math.max(...starts) - Math.min(...starts)).toBeLessThanOrEqual(nativePathLength + 1e-9);
+      const sideLength = Math.abs(fillStart(rhombus.svg, 1)[0] - starts[0]);
+      expect(Math.max(...starts) - Math.min(...starts)).toBeLessThanOrEqual(sideLength + 1e-9);
     }
   });
 

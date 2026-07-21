@@ -339,7 +339,7 @@ Run a small deterministic command through the preserved root wrapper, for
 example:
 
 ```sh
-pnpm tessera -- generate --width 2 --height 2 --seed monorepo-smoke
+pnpm tessera generate --width 2 --height 2 --seed monorepo-smoke
 ```
 
 Confirm it exits successfully, emits valid JSON, identifies the supplied seed,

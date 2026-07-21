@@ -1,0 +1,13 @@
+{
+  "name": "tessera-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot server.js",
+    "test": "bun test geometry.test.js path-data.test.js board-preview.test.js"
+  },
+  "dependencies": {
+    "tessera": "workspace:*"
+  }
+}

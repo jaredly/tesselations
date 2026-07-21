@@ -30,8 +30,19 @@ Board dimensions are currently capped at `20 x 20`.
 ## Setup
 
 ```sh
-npm install
-npm test
+pnpm install
+pnpm test
+```
+
+## Studio
+
+The existing Draw Studio is the private `tessera-studio` workspace package in
+`draw/`. Start its Bun development server or run its tests through the root
+commands:
+
+```sh
+pnpm draw
+pnpm test:draw
 ```
 
 ## CLI
@@ -39,45 +50,45 @@ npm test
 Build and generate a board:
 
 ```sh
-npm run tessera -- generate --width 12 --height 8 --seed example
+pnpm tessera generate --width 12 --height 8 --seed example
 ```
 
 Generate a square board:
 
 ```sh
-npm run tessera -- generate --shape square --width 12 --height 8 --seed example
+pnpm tessera generate --shape square --width 12 --height 8 --seed example
 ```
 
 Generate a 72.5-degree rhombus board:
 
 ```sh
-npm run tessera -- generate --shape rhombus --rhombus-angle 72.5 \
+pnpm tessera generate --shape rhombus --rhombus-angle 72.5 \
   --width 12 --height 8 --seed example
 ```
 
 Generate several candidates and return the highest-scoring one:
 
 ```sh
-npm run tessera -- generate --width 20 --height 20 --seed example --candidates 10
+pnpm tessera generate --width 20 --height 20 --seed example --candidates 10
 ```
 
 Complete a partial board:
 
 ```sh
-npm run tessera -- generate --width 12 --height 8 --partial partial-board.json
+pnpm tessera generate --width 12 --height 8 --partial partial-board.json
 ```
 
 Validate serialized board JSON:
 
 ```sh
-npm run tessera -- validate board.json --require-complete
+pnpm tessera validate board.json --require-complete
 ```
 
 Render a generated or validated board with SVG path data exported by the draw
 studio:
 
 ```sh
-npm run tessera -- generate --width 12 --height 8 \
+pnpm tessera generate --width 12 --height 8 \
   --svg board.svg --path red.path --blue-path blue.path
 ```
 
@@ -91,7 +102,7 @@ red and blue border strokes instead. The flag requires `--svg`.
 Enumerate solutions as NDJSON, followed by a summary record:
 
 ```sh
-npm run tessera -- enumerate --width 2 --height 2 --max-solutions 100 --seed example
+pnpm tessera enumerate --width 2 --height 2 --max-solutions 100 --seed example
 ```
 
 Generation accepts `--config options.json`. Explicit CLI dimensions, seed,
