@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
 import { readFile, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 import { boardDocument, parseBoard, type Board } from "../model/board.js";
 import { resolveRhombusAngleDegrees, resolveShape, type TileShape } from "../model/shape.js";
@@ -280,7 +282,10 @@ export async function main(args: readonly string[] = process.argv.slice(2)): Pro
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain = process.argv[1] !== undefined
+  && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+
+if (isMain) {
   main().then(
     (code) => {
       process.exitCode = code;

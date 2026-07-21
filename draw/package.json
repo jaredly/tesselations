@@ -1,6 +1,15 @@
 {
   "name": "tesselations-studio",
   "version": "0.1.0",
+  "description": "A controlled React editor for authoring and previewing tesselation edge paths.",
+  "author": "Jared Forsyth <jared@jaredforsyth.com>",
+  "keywords": [
+    "tessellation",
+    "react",
+    "svg",
+    "path-editor",
+    "tiling"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -25,7 +34,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "pack:check": "pnpm run build && pnpm pack --dry-run"
+    "pack:check": "pnpm pack --dry-run",
+    "prepack": "pnpm run build"
   },
   "dependencies": {
     "tesselations": "workspace:*"
@@ -44,5 +54,8 @@
     "typescript": "^5.9.3",
     "vite": "^7.3.5",
     "vitest": "^4.1.6"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ interface CliResult {
   readonly stderr: string;
 }
 
-const cliPath = fileURLToPath(new URL("../src/cli/tesselations.js", import.meta.url));
+const cliPath = fileURLToPath(new URL("../src/cli/tessera.js", import.meta.url));
 
 async function runCli(args: readonly string[]): Promise<CliResult> {
   return new Promise((resolve, reject) => {
@@ -337,6 +337,29 @@ test("help documents SVG output for single-board commands", async () => {
   assert.match(result.stdout, /--path, --blue-path, and --color-borders require --svg/);
   assert.match(result.stdout, /--shape <hex\|square\|rhombus>/);
   assert.match(result.stdout, /--rhombus-angle <degrees>/);
+});
+
+test("CLI entrypoint executes through a package-manager-style symlink", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const linkedCli = join(directory, "tesselations.js");
+    await symlink(cliPath, linkedCli);
+    const result = await new Promise<CliResult>((resolve, reject) => {
+      const child = spawn(process.execPath, [linkedCli, "help"], { stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", (chunk: string) => { stdout += chunk; });
+      child.stderr.on("data", (chunk: string) => { stderr += chunk; });
+      child.on("error", reject);
+      child.on("close", (code) => resolve({ code, stdout, stderr }));
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /^Usage:/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("CLI defaults to hex and emits explicit resolved shape", async () => {

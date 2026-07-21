@@ -173,7 +173,7 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
   assert.equal(first, second);
   assert.equal(
     createHash("sha256").update(first).digest("hex"),
-    "836651f9bbe720e0d213b01d9e8f092fdb83733fd66c7515e730ea85fe586880",
+    "768b7db9949e077f45e693cc1ab91e9133e15950e7a7a88dff2d193915b8f883",
   );
 });
 

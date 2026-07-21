@@ -3,6 +3,9 @@ dist/
 coverage/
 *.log
 *.svg
+!docs/
+!docs/images/
+!docs/images/*.svg
 *.path
 .pnpm-store
 test-results/

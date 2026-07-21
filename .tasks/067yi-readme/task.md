@@ -1,0 +1,1 @@
+the current root README also includes information about the draw/ package, which will be confusing when we publish to npm. Can you extract that stuff into a draw/Readme.md? Also take a look at the readme and see if there are extraneous implementation details that can be cut to make it easier to read and better tailored to consumers.

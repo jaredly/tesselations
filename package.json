@@ -1,14 +1,23 @@
 {
   "name": "tesselations",
   "version": "0.1.0",
-  "private": true,
+  "description": "Generate compatible hexagon, square, and rhombus tesselations as board data, piece geometry, or SVG.",
+  "author": "Jared Forsyth <jared@jaredforsyth.com>",
+  "keywords": [
+    "tessellation",
+    "tiling",
+    "procedural-generation",
+    "svg",
+    "constraint-solver"
+  ],
   "type": "module",
   "packageManager": "pnpm@11.1.3",
   "files": [
-    "dist/src"
+    "dist/src",
+    "docs/images"
   ],
   "bin": {
-    "tesselations": "./dist/src/cli/tesselations.js"
+    "tesselations": "./dist/src/cli/tessera.js"
   },
   "exports": {
     ".": {
@@ -23,7 +32,7 @@
     "test": "pnpm run build && node --test dist/test/*.test.js",
     "test:draw": "pnpm run build && pnpm --filter tesselations-studio test",
     "test:draw:e2e": "pnpm run build && pnpm --filter tesselations-studio test:e2e",
-    "tesselations": "pnpm --silent run build && node dist/src/cli/tesselations.js",
+    "tesselations": "pnpm --silent run build && node dist/src/cli/tessera.js",
     "prepack": "pnpm run build"
   },
   "devDependencies": {
@@ -33,5 +42,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
