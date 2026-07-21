@@ -4,3 +4,5 @@ coverage/
 *.log
 *.svg
 *.path
+.pnpm-store
+test-results/

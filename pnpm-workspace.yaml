@@ -1,2 +1,4 @@
 packages:
   - draw
+allowBuilds:
+  esbuild: true

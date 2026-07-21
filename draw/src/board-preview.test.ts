@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import {describe, expect, test} from 'vitest';
 
 import { renderBoardPreview } from "./board-preview.js";
 
@@ -14,7 +14,7 @@ function solvedPreview(options = {}) {
     ...options,
   });
   expect(result.status).toBe("solved");
-  expect(result.svg).toBeString();
+  expect(typeof result.svg).toBe('string');
   return result;
 }
 
@@ -39,7 +39,7 @@ describe("Studio board preview", () => {
       seed: `preview-${shape}`,
       ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
     });
-    expect(result.svg).toStartWith("<svg ");
+    expect(result.svg.startsWith('<svg ')).toBe(true);
     expect(fillCount(result.svg)).toBe(100);
     expect(result.svg).toContain('stroke-width="0.35"');
     expect(result.svg).toContain('stroke="#000000"');

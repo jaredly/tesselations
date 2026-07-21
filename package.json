@@ -22,6 +22,7 @@
     "draw": "pnpm --silent run build && pnpm --filter tessera-studio dev",
     "test": "pnpm run build && node --test dist/test/*.test.js",
     "test:draw": "pnpm run build && pnpm --filter tessera-studio test",
+    "test:draw:e2e": "pnpm run build && pnpm --filter tessera-studio test:e2e",
     "tessera": "pnpm --silent run build && node dist/src/cli/tessera.js",
     "prepack": "pnpm run build"
   },

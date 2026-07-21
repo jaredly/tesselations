@@ -36,14 +36,36 @@ pnpm test
 
 ## Studio
 
-The existing Draw Studio is the private `tessera-studio` workspace package in
-`draw/`. Start its Bun development server or run its tests through the root
+The Draw Studio is the React/Vite `tessera-studio` workspace package in
+`draw/`. Start its Vite development server or run its tests through the root
 commands:
 
 ```sh
 pnpm draw
 pnpm test:draw
+pnpm test:draw:e2e
 ```
+
+The package exports a controlled React component and a separate stylesheet:
+
+```tsx
+import { useState } from "react";
+import { TesseraStudio, type TesseraStudioPaths } from "tessera-studio";
+import "tessera-studio/styles.css";
+
+const initialPaths: TesseraStudioPaths = {
+  red: "M 0 0 C .2 -.3 .8 -.3 1 0",
+};
+
+export function PathEditor() {
+  const [paths, setPaths] = useState(initialPaths);
+  return <TesseraStudio value={paths} onChange={setPaths} />;
+}
+```
+
+Omitting `blue` uses the reflected red path. Supplying `blue` authors it
+independently; clearing the blue path removes it from the next controlled
+value and returns to reflection.
 
 ## CLI
 

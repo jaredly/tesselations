@@ -5,19 +5,35 @@ import {
   mapPointBetweenBaselines,
   pointsEqual,
   validateNodes,
+  type PathNode,
+  type Point,
 } from "./geometry.js";
 
 const NUMBER_PATTERN = /^[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?/;
 const SUPPORTED_COMMANDS = new Set(["M", "m", "L", "l", "Q", "q", "C", "c"]);
 
-function tokenize(pathData) {
+interface CommandToken {
+  type: "command";
+  value: string;
+  index: number;
+}
+
+interface NumberToken {
+  type: "number";
+  value: number;
+  index: number;
+}
+
+type PathToken = CommandToken | NumberToken;
+
+function tokenize(pathData: string): PathToken[] {
   if (typeof pathData !== "string" || pathData.trim().length === 0) {
     throw new Error("Enter SVG path data to import.");
   }
-  const tokens = [];
+  const tokens: PathToken[] = [];
   let index = 0;
   while (index < pathData.length) {
-    const character = pathData[index];
+    const character = pathData[index]!;
     if (/\s|,/.test(character)) {
       index += 1;
       continue;
@@ -41,12 +57,18 @@ function tokenize(pathData) {
   return tokens;
 }
 
-function translated(point, x, y, relative) {
+function translated(point: Point, x: number, y: number, relative: boolean): Point {
   return relative ? { x: point.x + x, y: point.y + y } : { x, y };
 }
 
-function transformNode(node, sourceStart, sourceEnd, pointA, pointB) {
-  const transform = (point) => mapPointBetweenBaselines(
+function transformNode(
+  node: PathNode,
+  sourceStart: Point,
+  sourceEnd: Point,
+  pointA: Point,
+  pointB: Point,
+): PathNode {
+  const transform = (point: Point) => mapPointBetweenBaselines(
     point,
     sourceStart,
     sourceEnd,
@@ -60,18 +82,22 @@ function transformNode(node, sourceStart, sourceEnd, pointA, pointB) {
   };
 }
 
-export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_B) {
+export function parsePathDataToNodes(
+  pathData: string,
+  pointA: Point = POINT_A,
+  pointB: Point = POINT_B,
+): PathNode[] {
   if (!isFinitePoint(pointA) || !isFinitePoint(pointB) || pointsEqual(pointA, pointB)) {
     throw new TypeError("target endpoints must be distinct finite points");
   }
   const tokens = tokenize(pathData);
   let tokenIndex = 0;
-  let command = null;
+  let command: string | null = null;
   let current = { x: 0, y: 0 };
-  let sourceStart = null;
-  const nodes = [];
+  let sourceStart: Point | null = null;
+  const nodes: PathNode[] = [];
 
-  function nextNumber(commandName) {
+  function nextNumber(commandName: string): number {
     const token = tokens[tokenIndex];
     if (!token || token.type !== "number") {
       throw new Error(`Command ${commandName} has incomplete coordinates.`);
@@ -80,15 +106,15 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
     return token.value;
   }
 
-  function appendSegment(control1, control2, end) {
-    const previous = nodes[nodes.length - 1];
+  function appendSegment(control1: Point, control2: Point, end: Point) {
+    const previous = nodes[nodes.length - 1]!;
     previous.outgoing = control1;
     nodes.push({ anchor: end, incoming: control2, outgoing: { ...end } });
     current = end;
   }
 
   while (tokenIndex < tokens.length) {
-    const token = tokens[tokenIndex];
+    const token = tokens[tokenIndex]!;
     if (token.type === "command") {
       command = token.value;
       tokenIndex += 1;
@@ -103,7 +129,7 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
       if (sourceStart !== null) {
         throw new Error("Import one continuous SVG subpath.");
       }
-      const relative = command === "m";
+      const relative: boolean = command === "m";
       const moved = translated(current, nextNumber(command), nextNumber(command), relative);
       current = moved;
       sourceStart = { ...moved };
@@ -116,22 +142,26 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
       throw new Error("SVG path data must begin with M or m.");
     }
 
-    const relative = command === command.toLowerCase();
-    const upper = command.toUpperCase();
+    const currentCommand = command;
+    if (currentCommand === null) {
+      throw new Error("SVG path data must begin with M or m.");
+    }
+    const relative: boolean = currentCommand === currentCommand.toLowerCase();
+    const upper = currentCommand.toUpperCase();
     const arity = upper === "L" ? 2 : upper === "Q" ? 4 : 6;
-    if (tokenIndex >= tokens.length || tokens[tokenIndex].type === "command") {
-      throw new Error(`Command ${command} requires coordinates.`);
+    if (tokenIndex >= tokens.length || tokens[tokenIndex]!.type === "command") {
+      throw new Error(`Command ${currentCommand} requires coordinates.`);
     }
 
-    while (tokenIndex < tokens.length && tokens[tokenIndex].type === "number") {
-      const values = Array.from({ length: arity }, () => nextNumber(command));
+    while (tokenIndex < tokens.length && tokens[tokenIndex]!.type === "number") {
+      const values = Array.from({ length: arity }, () => nextNumber(currentCommand));
       const start = current;
       if (upper === "L") {
-        const end = translated(start, values[0], values[1], relative);
+        const end = translated(start, values[0]!, values[1]!, relative);
         appendSegment({ ...start }, { ...end }, end);
       } else if (upper === "Q") {
-        const control = translated(start, values[0], values[1], relative);
-        const end = translated(start, values[2], values[3], relative);
+        const control = translated(start, values[0]!, values[1]!, relative);
+        const end = translated(start, values[2]!, values[3]!, relative);
         appendSegment(
           {
             x: start.x + (2 / 3) * (control.x - start.x),
@@ -145,9 +175,9 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
         );
       } else {
         appendSegment(
-          translated(start, values[0], values[1], relative),
-          translated(start, values[2], values[3], relative),
-          translated(start, values[4], values[5], relative),
+          translated(start, values[0]!, values[1]!, relative),
+          translated(start, values[2]!, values[3]!, relative),
+          translated(start, values[4]!, values[5]!, relative),
         );
       }
     }
@@ -156,7 +186,7 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
   if (nodes.length < 2) {
     throw new Error("The imported path must contain at least one segment.");
   }
-  if (pointsEqual(sourceStart, current)) {
+  if (sourceStart === null || pointsEqual(sourceStart, current)) {
     throw new Error("The imported path must have distinct start and end points.");
   }
 
@@ -167,7 +197,7 @@ export function parsePathDataToNodes(pathData, pointA = POINT_A, pointB = POINT_
     pointA,
     pointB,
   ));
-  transformed[0].anchor = { ...pointA };
-  transformed[transformed.length - 1].anchor = { ...pointB };
+  transformed[0]!.anchor = { ...pointA };
+  transformed[transformed.length - 1]!.anchor = { ...pointB };
   return validateNodes(transformed, pointA, pointB);
 }

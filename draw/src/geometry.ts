@@ -1,3 +1,80 @@
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface LineCommand {
+  kind: "line";
+  end: Point;
+}
+
+export interface QuadraticCommand {
+  kind: "quadratic";
+  control: Point;
+  end: Point;
+}
+
+export interface CubicCommand {
+  kind: "cubic";
+  control1: Point;
+  control2: Point;
+  end: Point;
+}
+
+export type PathCommand = LineCommand | QuadraticCommand | CubicCommand;
+
+export interface EditorPath {
+  start: Point;
+  commands: PathCommand[];
+}
+
+export interface PathNode {
+  anchor: Point;
+  incoming: Point;
+  outgoing: Point;
+}
+
+export type Handle = "incoming" | "outgoing";
+export type EdgeColor = "red" | "blue";
+export type EdgeSign = -1 | 1;
+export type TileShape = "hex" | "square" | "rhombus";
+
+export interface EdgeLabel {
+  color: EdgeColor;
+  sign: EdgeSign;
+}
+
+export interface TransformMatrix {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+export interface PreviewSystem {
+  shape: TileShape;
+  angleDegrees?: number;
+  vertices: readonly Readonly<Point>[];
+  typeCount: number;
+  minimumHalfExtent: number;
+  tileEdges: (tileType: number) => EdgeLabel[];
+}
+
+interface CompletedPathOptions {
+  pointA?: Point;
+  pointB?: Point;
+  snapRadius?: number;
+}
+
+interface PreviewViewBoxOptions {
+  bluePath?: EditorPath;
+  padding?: number;
+  strokeWidth?: number;
+  system?: PreviewSystem;
+}
+
 export const EDITOR_VIEW_BOX = Object.freeze({ width: 320, height: 420 });
 export const POINT_A = Object.freeze({ x: 40, y: 210 });
 export const POINT_B = Object.freeze({ x: 280, y: 210 });
@@ -63,28 +140,30 @@ export function rhombusEditorGuidePath(
   return `M ${formatNumber(pointA.x)} ${formatNumber(pointA.y)} L ${formatNumber(center.x - perpendicular.x)} ${formatNumber(center.y - perpendicular.y)} L ${formatNumber(pointB.x)} ${formatNumber(pointB.y)} L ${formatNumber(center.x + perpendicular.x)} ${formatNumber(center.y + perpendicular.y)} Z`;
 }
 
-export function isFinitePoint(point) {
+export function isFinitePoint(point: unknown): point is Point {
   return point !== null
     && typeof point === "object"
+    && "x" in point
+    && "y" in point
     && Number.isFinite(point.x)
     && Number.isFinite(point.y);
 }
 
-export function clonePoint(point) {
+export function clonePoint(point: Readonly<Point>): Point {
   return { x: point.x, y: point.y };
 }
 
-export function distanceSquared(left, right) {
+export function distanceSquared(left: Readonly<Point>, right: Readonly<Point>): number {
   const dx = right.x - left.x;
   const dy = right.y - left.y;
   return dx * dx + dy * dy;
 }
 
-export function pointsEqual(left, right) {
+export function pointsEqual(left: Readonly<Point>, right: Readonly<Point>): boolean {
   return left.x === right.x && left.y === right.y;
 }
 
-export function filterPoints(points, minimumDistance = SAMPLE_DISTANCE) {
+export function filterPoints(points: readonly unknown[], minimumDistance = SAMPLE_DISTANCE): Point[] {
   if (!Array.isArray(points)) {
     throw new TypeError("points must be an array");
   }
@@ -97,25 +176,25 @@ export function filterPoints(points, minimumDistance = SAMPLE_DISTANCE) {
     return [];
   }
 
-  const filtered = [clonePoint(valid[0])];
+  const filtered = [clonePoint(valid[0]!)];
   const thresholdSquared = minimumDistance * minimumDistance;
   for (let index = 1; index < valid.length - 1; index += 1) {
-    const point = valid[index];
-    const previous = filtered[filtered.length - 1];
+    const point = valid[index]!;
+    const previous = filtered[filtered.length - 1]!;
     if (distanceSquared(previous, point) >= thresholdSquared) {
       filtered.push(clonePoint(point));
     }
   }
 
-  const finalPoint = valid[valid.length - 1];
-  const acceptedFinal = filtered[filtered.length - 1];
+  const finalPoint = valid[valid.length - 1]!;
+  const acceptedFinal = filtered[filtered.length - 1]!;
   if (!pointsEqual(acceptedFinal, finalPoint)) {
     filtered.push(clonePoint(finalPoint));
   }
   return filtered;
 }
 
-export function orientPointsTowardA(points, pointA = POINT_A) {
+export function orientPointsTowardA(points: readonly unknown[], pointA: Point = POINT_A): Point[] {
   if (!Array.isArray(points) || !isFinitePoint(pointA)) {
     throw new TypeError("points and pointA must contain finite coordinates");
   }
@@ -123,19 +202,19 @@ export function orientPointsTowardA(points, pointA = POINT_A) {
   if (oriented.length < 2) {
     return oriented;
   }
-  const firstDistance = distanceSquared(oriented[0], pointA);
-  const lastDistance = distanceSquared(oriented[oriented.length - 1], pointA);
+  const firstDistance = distanceSquared(oriented[0]!, pointA);
+  const lastDistance = distanceSquared(oriented[oriented.length - 1]!, pointA);
   return lastDistance < firstDistance ? oriented.reverse() : oriented;
 }
 
-function midpoint(left, right) {
+function midpoint(left: Readonly<Point>, right: Readonly<Point>): Point {
   return {
     x: (left.x + right.x) / 2,
     y: (left.y + right.y) / 2,
   };
 }
 
-function appendLine(commands, cursor, end) {
+function appendLine(commands: PathCommand[], cursor: Point, end: Readonly<Point>): Point {
   if (!pointsEqual(cursor, end)) {
     commands.push({ kind: "line", end: clonePoint(end) });
     return clonePoint(end);
@@ -144,9 +223,9 @@ function appendLine(commands, cursor, end) {
 }
 
 export function buildCompletedPath(
-  points,
-  { pointA = POINT_A, pointB = POINT_B, snapRadius = SNAP_RADIUS } = {},
-) {
+  points: readonly unknown[],
+  { pointA = POINT_A, pointB = POINT_B, snapRadius = SNAP_RADIUS }: CompletedPathOptions = {},
+): EditorPath {
   if (!Array.isArray(points) || !isFinitePoint(pointA) || !isFinitePoint(pointB)) {
     throw new TypeError("path points and endpoints must contain finite coordinates");
   }
@@ -158,7 +237,7 @@ export function buildCompletedPath(
   }
 
   const userPoints = points.filter(isFinitePoint).map(clonePoint);
-  const commands = [];
+  const commands: PathCommand[] = [];
   let cursor = clonePoint(pointA);
   if (userPoints.length === 0) {
     appendLine(commands, cursor, pointB);
@@ -167,7 +246,7 @@ export function buildCompletedPath(
 
   const snapSquared = snapRadius * snapRadius;
   if (userPoints.length === 1) {
-    let only = userPoints[0];
+    let only = userPoints[0]!;
     if (distanceSquared(only, pointA) <= snapSquared) {
       only = clonePoint(pointA);
     } else if (distanceSquared(only, pointB) <= snapSquared) {
@@ -178,21 +257,21 @@ export function buildCompletedPath(
     return { start: clonePoint(pointA), commands };
   }
 
-  if (distanceSquared(userPoints[0], pointA) <= snapSquared) {
+  if (distanceSquared(userPoints[0]!, pointA) <= snapSquared) {
     userPoints[0] = clonePoint(pointA);
   }
   const lastIndex = userPoints.length - 1;
-  if (distanceSquared(userPoints[lastIndex], pointB) <= snapSquared) {
+  if (distanceSquared(userPoints[lastIndex]!, pointB) <= snapSquared) {
     userPoints[lastIndex] = clonePoint(pointB);
   }
 
-  cursor = appendLine(commands, cursor, userPoints[0]);
+  cursor = appendLine(commands, cursor, userPoints[0]!);
   if (userPoints.length === 2) {
-    cursor = appendLine(commands, cursor, userPoints[1]);
+    cursor = appendLine(commands, cursor, userPoints[1]!);
   } else {
     for (let index = 1; index < userPoints.length - 1; index += 1) {
-      const control = userPoints[index];
-      const end = midpoint(control, userPoints[index + 1]);
+      const control = userPoints[index]!;
+      const end = midpoint(control, userPoints[index + 1]!);
       commands.push({
         kind: "quadratic",
         control: clonePoint(control),
@@ -200,7 +279,7 @@ export function buildCompletedPath(
       });
       cursor = end;
     }
-    const finalUserPoint = userPoints[userPoints.length - 1];
+    const finalUserPoint = userPoints[userPoints.length - 1]!;
     commands.push({
       kind: "quadratic",
       control: clonePoint(finalUserPoint),
@@ -212,7 +291,7 @@ export function buildCompletedPath(
   return { start: clonePoint(pointA), commands };
 }
 
-export function formatNumber(value) {
+export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) {
     throw new RangeError("SVG coordinates must be finite");
   }
@@ -220,11 +299,11 @@ export function formatNumber(value) {
   return String(rounded);
 }
 
-function formatPoint(point) {
+function formatPoint(point: Readonly<Point>): string {
   return `${formatNumber(point.x)} ${formatNumber(point.y)}`;
 }
 
-export function serializePath(path) {
+export function serializePath(path: EditorPath): string {
   if (!path || !isFinitePoint(path.start) || !Array.isArray(path.commands)) {
     throw new TypeError("path must have a finite start and commands array");
   }
@@ -254,7 +333,13 @@ export function serializePath(path) {
   return serialized.join(" ");
 }
 
-export function mapPointBetweenBaselines(point, sourceStart, sourceEnd, targetStart, targetEnd) {
+export function mapPointBetweenBaselines(
+  point: Point,
+  sourceStart: Point,
+  sourceEnd: Point,
+  targetStart: Point,
+  targetEnd: Point,
+): Point {
   if (![point, sourceStart, sourceEnd, targetStart, targetEnd].every(isFinitePoint)) {
     throw new TypeError("baseline points must contain finite coordinates");
   }
@@ -277,13 +362,16 @@ export function mapPointBetweenBaselines(point, sourceStart, sourceEnd, targetSt
   };
 }
 
-export function transformPath(path, transformPoint) {
+export function transformPath(
+  path: EditorPath,
+  transformPoint: (point: Point) => Point,
+): EditorPath {
   if (typeof transformPoint !== "function") {
     throw new TypeError("transformPoint must be a function");
   }
   return {
     start: transformPoint(path.start),
-    commands: path.commands.map((command) => {
+    commands: path.commands.map((command): PathCommand => {
       if (command.kind === "line") {
         return { kind: "line", end: transformPoint(command.end) };
       }
@@ -307,7 +395,11 @@ export function transformPath(path, transformPoint) {
   };
 }
 
-export function normalizeEditorPath(path, pointA = POINT_A, pointB = POINT_B) {
+export function normalizeEditorPath(
+  path: EditorPath,
+  pointA: Point = POINT_A,
+  pointB: Point = POINT_B,
+): EditorPath {
   return transformPath(path, (point) => mapPointBetweenBaselines(
     point,
     pointA,
@@ -317,7 +409,7 @@ export function normalizeEditorPath(path, pointA = POINT_A, pointB = POINT_B) {
   ));
 }
 
-export function reflectPathAcrossBaseline(path, start, end) {
+export function reflectPathAcrossBaseline(path: EditorPath, start: Point, end: Point): EditorPath {
   if (!isFinitePoint(start) || !isFinitePoint(end) || pointsEqual(start, end)) {
     throw new TypeError("reflection baseline endpoints must be distinct finite points");
   }
@@ -339,11 +431,11 @@ export function reflectPathAcrossBaseline(path, start, end) {
   });
 }
 
-function bitSign(tileType, bit) {
+function bitSign(tileType: number, bit: number): EdgeSign {
   return (tileType & (1 << bit)) === 0 ? -1 : 1;
 }
 
-function hexTileEdges(tileType) {
+function hexTileEdges(tileType: number): EdgeLabel[] {
   if (!Number.isInteger(tileType) || tileType < 0 || tileType > 7) {
     throw new RangeError("tileType must be an integer from 0 through 7");
   }
@@ -354,13 +446,13 @@ function hexTileEdges(tileType) {
     { color: "red", sign: s0 },
     { color: "red", sign: s1 },
     { color: "red", sign: s2 },
-    { color: "blue", sign: -s2 },
-    { color: "blue", sign: -s1 },
-    { color: "blue", sign: -s0 },
+    { color: "blue", sign: -s2 as EdgeSign },
+    { color: "blue", sign: -s1 as EdgeSign },
+    { color: "blue", sign: -s0 as EdgeSign },
   ];
 }
 
-function squareTileEdges(tileType) {
+function squareTileEdges(tileType: number): EdgeLabel[] {
   if (!Number.isInteger(tileType) || tileType < 0 || tileType > 3) {
     throw new RangeError("tileType must be an integer from 0 through 3");
   }
@@ -369,25 +461,25 @@ function squareTileEdges(tileType) {
   return [
     { color: "red", sign: s0 },
     { color: "red", sign: s1 },
-    { color: "blue", sign: -s1 },
-    { color: "blue", sign: -s0 },
+    { color: "blue", sign: -s1 as EdgeSign },
+    { color: "blue", sign: -s0 as EdgeSign },
   ];
 }
 
-function rhombusTileEdges(tileType) {
+function rhombusTileEdges(tileType: number): EdgeLabel[] {
   if (!Number.isInteger(tileType) || tileType < 0 || tileType > 1) {
     throw new RangeError("tileType must be an integer from 0 through 1");
   }
-  const sign = tileType === 0 ? 1 : -1;
+  const sign: EdgeSign = tileType === 0 ? 1 : -1;
   return [
     { color: "red", sign },
-    { color: "red", sign: -sign },
+    { color: "red", sign: -sign as EdgeSign },
     { color: "blue", sign },
-    { color: "blue", sign: -sign },
+    { color: "blue", sign: -sign as EdgeSign },
   ];
 }
 
-export const HEX_PREVIEW_SYSTEM = Object.freeze({
+export const HEX_PREVIEW_SYSTEM: PreviewSystem = Object.freeze({
   shape: "hex",
   vertices: HEX_VERTICES,
   typeCount: 8,
@@ -395,7 +487,7 @@ export const HEX_PREVIEW_SYSTEM = Object.freeze({
   tileEdges: hexTileEdges,
 });
 
-export const SQUARE_PREVIEW_SYSTEM = Object.freeze({
+export const SQUARE_PREVIEW_SYSTEM: PreviewSystem = Object.freeze({
   shape: "square",
   vertices: SQUARE_VERTICES,
   typeCount: 4,
@@ -403,7 +495,7 @@ export const SQUARE_PREVIEW_SYSTEM = Object.freeze({
   tileEdges: squareTileEdges,
 });
 
-export function rhombusPreviewSystem(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
+export function rhombusPreviewSystem(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES): PreviewSystem {
   const resolvedAngle = resolveRhombusAngleDegrees(angleDegrees);
   return Object.freeze({
     shape: "rhombus",
@@ -415,7 +507,10 @@ export function rhombusPreviewSystem(angleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREE
   });
 }
 
-export function previewSystem(shape = "hex", rhombusAngleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES) {
+export function previewSystem(
+  shape: TileShape = "hex",
+  rhombusAngleDegrees = DEFAULT_RHOMBUS_ANGLE_DEGREES,
+): PreviewSystem {
   if (shape === "hex") {
     return HEX_PREVIEW_SYSTEM;
   }
@@ -428,11 +523,16 @@ export function previewSystem(shape = "hex", rhombusAngleDegrees = DEFAULT_RHOMB
   throw new RangeError('shape must be "hex", "square", or "rhombus"');
 }
 
-export function tileEdges(tileType, system = HEX_PREVIEW_SYSTEM) {
+export function tileEdges(tileType: number, system: PreviewSystem = HEX_PREVIEW_SYSTEM): EdgeLabel[] {
   return system.tileEdges(tileType);
 }
 
-export function edgeMatrix(start, end, color, sign) {
+export function edgeMatrix(
+  start: Point,
+  end: Point,
+  color: EdgeColor,
+  sign: EdgeSign,
+): TransformMatrix {
   if (!isFinitePoint(start) || !isFinitePoint(end)) {
     throw new TypeError("edge endpoints must contain finite coordinates");
   }
@@ -460,7 +560,7 @@ export function edgeMatrix(start, end, color, sign) {
   return { a: -dx, b: -dy, c: -dy, d: dx, e: end.x, f: end.y };
 }
 
-export function edgePlacementMatrix(start, end, sign) {
+export function edgePlacementMatrix(start: Point, end: Point, sign: EdgeSign): TransformMatrix {
   if (!isFinitePoint(start) || !isFinitePoint(end)) {
     throw new TypeError("edge endpoints must contain finite coordinates");
   }
@@ -477,7 +577,7 @@ export function edgePlacementMatrix(start, end, sign) {
     : { a: -dx, b: -dy, c: dy, d: -dx, e: end.x, f: end.y };
 }
 
-export function transformMatrixPoint(matrix, point) {
+export function transformMatrixPoint(matrix: TransformMatrix, point: Point): Point {
   if (!matrix || !isFinitePoint(point)) {
     throw new TypeError("matrix and point are required");
   }
@@ -491,7 +591,7 @@ export function transformMatrixPoint(matrix, point) {
   };
 }
 
-export function matrixAttribute(matrix) {
+export function matrixAttribute(matrix: TransformMatrix): string {
   return `matrix(${[
     matrix.a,
     matrix.b,
@@ -502,7 +602,7 @@ export function matrixAttribute(matrix) {
   ].map(formatNumber).join(" ")})`;
 }
 
-export function pathControlPoints(path) {
+export function pathControlPoints(path: EditorPath): Point[] {
   const points = [clonePoint(path.start)];
   for (const command of path.commands) {
     if (command.kind === "quadratic") {
@@ -515,7 +615,7 @@ export function pathControlPoints(path) {
   return points;
 }
 
-function cloneNode(node) {
+function cloneNode(node: PathNode): PathNode {
   return {
     anchor: clonePoint(node.anchor),
     incoming: clonePoint(node.incoming),
@@ -523,7 +623,7 @@ function cloneNode(node) {
   };
 }
 
-export function createBaselineNodes(pointA = POINT_A, pointB = POINT_B) {
+export function createBaselineNodes(pointA: Point = POINT_A, pointB: Point = POINT_B): PathNode[] {
   if (!isFinitePoint(pointA) || !isFinitePoint(pointB) || pointsEqual(pointA, pointB)) {
     throw new TypeError("baseline endpoints must be distinct finite points");
   }
@@ -533,12 +633,16 @@ export function createBaselineNodes(pointA = POINT_A, pointB = POINT_B) {
   ];
 }
 
-export function cloneNodes(nodes) {
+export function cloneNodes(nodes: PathNode[]): PathNode[] {
   validateNodes(nodes);
   return nodes.map(cloneNode);
 }
 
-export function validateNodes(nodes, pointA = POINT_A, pointB = POINT_B) {
+export function validateNodes(
+  nodes: PathNode[],
+  pointA: Point = POINT_A,
+  pointB: Point = POINT_B,
+): PathNode[] {
   if (!Array.isArray(nodes) || nodes.length < 2) {
     throw new TypeError("path nodes must contain at least A and B");
   }
@@ -548,34 +652,34 @@ export function validateNodes(nodes, pointA = POINT_A, pointB = POINT_B) {
       throw new TypeError("path nodes must contain finite anchors and handles");
     }
   }
-  if (!pointsEqual(nodes[0].anchor, pointA)
-    || !pointsEqual(nodes[nodes.length - 1].anchor, pointB)) {
+  if (!pointsEqual(nodes[0]!.anchor, pointA)
+    || !pointsEqual(nodes[nodes.length - 1]!.anchor, pointB)) {
     throw new RangeError("path nodes must begin at A and end at B");
   }
   return nodes;
 }
 
-export function isHandleCollapsed(node, handle) {
+export function isHandleCollapsed(node: PathNode, handle: Handle): boolean {
   if (!node || (handle !== "incoming" && handle !== "outgoing")) {
     throw new TypeError("node and handle are required");
   }
   return pointsEqual(node.anchor, node[handle]);
 }
 
-export function nodesToPath(nodes) {
+export function nodesToPath(nodes: PathNode[]): EditorPath {
   validateNodes(nodes);
   return {
-    start: clonePoint(nodes[0].anchor),
+    start: clonePoint(nodes[0]!.anchor),
     commands: nodes.slice(1).map((node, index) => ({
       kind: "cubic",
-      control1: clonePoint(nodes[index].outgoing),
+      control1: clonePoint(nodes[index]!.outgoing),
       control2: clonePoint(node.incoming),
       end: clonePoint(node.anchor),
     })),
   };
 }
 
-export function lerpPoint(left, right, t) {
+export function lerpPoint(left: Point, right: Point, t: number): Point {
   if (!isFinitePoint(left) || !isFinitePoint(right) || !Number.isFinite(t)) {
     throw new TypeError("lerp requires finite points and parameter");
   }
@@ -585,7 +689,14 @@ export function lerpPoint(left, right, t) {
   };
 }
 
-export function cubicPoint(segment, t) {
+export interface CubicSegment {
+  start: Point;
+  control1: Point;
+  control2: Point;
+  end: Point;
+}
+
+export function cubicPoint(segment: CubicSegment, t: number): Point {
   if (!segment || ![segment.start, segment.control1, segment.control2, segment.end]
     .every(isFinitePoint) || !Number.isFinite(t)) {
     throw new TypeError("cubic segment and finite parameter are required");
@@ -604,7 +715,7 @@ export function cubicPoint(segment, t) {
   };
 }
 
-function cubicDerivative(segment, t) {
+function cubicDerivative(segment: CubicSegment, t: number): Point {
   const oneMinus = 1 - t;
   return {
     x: 3 * oneMinus ** 2 * (segment.control1.x - segment.start.x)
@@ -616,7 +727,7 @@ function cubicDerivative(segment, t) {
   };
 }
 
-function cubicSecondDerivative(segment, t) {
+function cubicSecondDerivative(segment: CubicSegment, t: number): Point {
   return {
     x: 6 * (1 - t) * (segment.control2.x - 2 * segment.control1.x + segment.start.x)
       + 6 * t * (segment.end.x - 2 * segment.control2.x + segment.control1.x),
@@ -625,7 +736,11 @@ function cubicSecondDerivative(segment, t) {
   };
 }
 
-export function closestCubicParameter(segment, point, sampleCount = 32) {
+export function closestCubicParameter(
+  segment: CubicSegment,
+  point: Point,
+  sampleCount = 32,
+): number {
   if (!isFinitePoint(point) || !Number.isInteger(sampleCount) || sampleCount < 4) {
     throw new TypeError("closest-point search requires a point and at least four samples");
   }
@@ -671,20 +786,20 @@ export function closestCubicParameter(segment, point, sampleCount = 32) {
   ), t);
 }
 
-export function segmentFromNodes(nodes, segmentIndex) {
+export function segmentFromNodes(nodes: PathNode[], segmentIndex: number): CubicSegment {
   validateNodes(nodes);
   if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex >= nodes.length - 1) {
     throw new RangeError("segment index is out of range");
   }
   return {
-    start: clonePoint(nodes[segmentIndex].anchor),
-    control1: clonePoint(nodes[segmentIndex].outgoing),
-    control2: clonePoint(nodes[segmentIndex + 1].incoming),
-    end: clonePoint(nodes[segmentIndex + 1].anchor),
+    start: clonePoint(nodes[segmentIndex]!.anchor),
+    control1: clonePoint(nodes[segmentIndex]!.outgoing),
+    control2: clonePoint(nodes[segmentIndex + 1]!.incoming),
+    end: clonePoint(nodes[segmentIndex + 1]!.anchor),
   };
 }
 
-export function splitSegment(nodes, segmentIndex, t) {
+export function splitSegment(nodes: PathNode[], segmentIndex: number, t: number): PathNode[] {
   const segment = segmentFromNodes(nodes, segmentIndex);
   if (!Number.isFinite(t) || t <= INSERT_ENDPOINT_EPSILON || t >= 1 - INSERT_ENDPOINT_EPSILON) {
     throw new RangeError("split parameter must be inside the segment");
@@ -696,55 +811,60 @@ export function splitSegment(nodes, segmentIndex, t) {
   const r1 = lerpPoint(q1, q2, t);
   const anchor = lerpPoint(r0, r1, t);
   const result = nodes.map(cloneNode);
-  result[segmentIndex].outgoing = q0;
-  result[segmentIndex + 1].incoming = q2;
+  result[segmentIndex]!.outgoing = q0;
+  result[segmentIndex + 1]!.incoming = q2;
   result.splice(segmentIndex + 1, 0, { anchor, incoming: r0, outgoing: r1 });
   return validateNodes(result);
 }
 
-function translatedPoint(point, delta) {
+function translatedPoint(point: Point, delta: Point): Point {
   if (!isFinitePoint(delta)) {
     throw new TypeError("edit delta must be finite");
   }
   return { x: point.x + delta.x, y: point.y + delta.y };
 }
 
-export function moveAnchor(nodes, nodeIndex, delta) {
+export function moveAnchor(nodes: PathNode[], nodeIndex: number, delta: Point): PathNode[] {
   validateNodes(nodes);
   if (!Number.isInteger(nodeIndex) || nodeIndex <= 0 || nodeIndex >= nodes.length - 1) {
     throw new RangeError("only interior anchors can move");
   }
   const result = nodes.map(cloneNode);
-  const node = result[nodeIndex];
+  const node = result[nodeIndex]!;
   node.anchor = translatedPoint(node.anchor, delta);
   node.incoming = translatedPoint(node.incoming, delta);
   node.outgoing = translatedPoint(node.outgoing, delta);
   return validateNodes(result);
 }
 
-export function moveHandle(nodes, nodeIndex, handle, point) {
+export function moveHandle(
+  nodes: PathNode[],
+  nodeIndex: number,
+  handle: Handle,
+  point: Point,
+): PathNode[] {
   validateNodes(nodes);
   if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= nodes.length
     || (handle !== "incoming" && handle !== "outgoing") || !isFinitePoint(point)) {
     throw new RangeError("handle target is invalid");
   }
   const result = nodes.map(cloneNode);
-  result[nodeIndex][handle] = clonePoint(point);
+  result[nodeIndex]![handle] = clonePoint(point);
   return validateNodes(result);
 }
 
-export function collapseHandle(nodes, nodeIndex, handle) {
+export function collapseHandle(nodes: PathNode[], nodeIndex: number, handle: Handle): PathNode[] {
   validateNodes(nodes);
   if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= nodes.length
     || (handle !== "incoming" && handle !== "outgoing")) {
     throw new RangeError("handle target is invalid");
   }
   const result = nodes.map(cloneNode);
-  result[nodeIndex][handle] = clonePoint(result[nodeIndex].anchor);
+  result[nodeIndex]![handle] = clonePoint(result[nodeIndex]!.anchor);
   return validateNodes(result);
 }
 
-export function deleteNode(nodes, nodeIndex) {
+export function deleteNode(nodes: PathNode[], nodeIndex: number): PathNode[] {
   validateNodes(nodes);
   if (!Number.isInteger(nodeIndex) || nodeIndex <= 0 || nodeIndex >= nodes.length - 1) {
     throw new RangeError("only interior anchors can be deleted");
@@ -754,7 +874,12 @@ export function deleteNode(nodes, nodeIndex) {
   return validateNodes(result);
 }
 
-export function reshapeSegment(nodes, segmentIndex, t, delta) {
+export function reshapeSegment(
+  nodes: PathNode[],
+  segmentIndex: number,
+  t: number,
+  delta: Point,
+): PathNode[] {
   segmentFromNodes(nodes, segmentIndex);
   if (!Number.isFinite(t) || t <= 0 || t >= 1 || !isFinitePoint(delta)) {
     throw new RangeError("curve reshape requires an interior parameter and finite delta");
@@ -767,26 +892,26 @@ export function reshapeSegment(nodes, segmentIndex, t, delta) {
     throw new RangeError("curve point is too close to an anchor to reshape safely");
   }
   const result = nodes.map(cloneNode);
-  result[segmentIndex].outgoing = translatedPoint(
-    result[segmentIndex].outgoing,
+  result[segmentIndex]!.outgoing = translatedPoint(
+    result[segmentIndex]!.outgoing,
     { x: delta.x * weight1 / denominator, y: delta.y * weight1 / denominator },
   );
-  result[segmentIndex + 1].incoming = translatedPoint(
-    result[segmentIndex + 1].incoming,
+  result[segmentIndex + 1]!.incoming = translatedPoint(
+    result[segmentIndex + 1]!.incoming,
     { x: delta.x * weight2 / denominator, y: delta.y * weight2 / denominator },
   );
   return validateNodes(result);
 }
 
 export function previewViewBox(
-  path,
+  path: EditorPath,
   {
     bluePath = reflectPathAcrossBaseline(path, { x: 0, y: 0 }, { x: 1, y: 0 }),
     padding = 0.14,
     strokeWidth = 0.045,
     system = HEX_PREVIEW_SYSTEM,
-  } = {},
-) {
+  }: PreviewViewBoxOptions = {},
+): string {
   if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(strokeWidth) || strokeWidth < 0) {
     throw new RangeError("preview padding and stroke width must be non-negative");
   }
@@ -804,9 +929,9 @@ export function previewViewBox(
   for (let tileType = 0; tileType < system.typeCount; tileType += 1) {
     const edges = tileEdges(tileType, system);
     for (let direction = 0; direction < system.vertices.length; direction += 1) {
-      const start = system.vertices[direction];
-      const end = system.vertices[(direction + 1) % system.vertices.length];
-      const label = edges[direction];
+      const start = system.vertices[direction]!;
+      const end = system.vertices[(direction + 1) % system.vertices.length]!;
+      const label = edges[direction]!;
       const matrix = edgePlacementMatrix(start, end, label.sign);
       for (const sourcePoint of sourcePoints[label.color]) {
         const point = transformMatrixPoint(matrix, sourcePoint);

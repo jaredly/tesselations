@@ -319,37 +319,46 @@ the CSS remains unchanged.
 1. Must `.tasks/067ni-monorepo` land first, or should this task complete the
    workspace setup too? Landing it first is recommended because its package
    contract directly affects every manifest and import in this task.
-    - 
+    - yes, I've completed the monorepo work
 2. Should this migration adopt Umkehr's TypeScript/TSX layout for all Draw
    modules, or keep the pure modules in JavaScript and convert only UI files?
    Full TypeScript is recommended given both repositories' conventions, but it
    materially increases this task's diff because `geometry.js` is large.
+    - typescript/tsx yes please
 3. Is `tessera-studio` only a private workspace/source package for now, or must
    it produce a publishable library artifact? The current monorepo task says
    the server is non-published and the UI is exportable, but does not say the UI
    package itself is publishable.
+    - we want it to be publishable as a component that can be used in larger projects
 4. What should the reusable component API expose? At minimum, should hosts be
    able to supply initial red/blue paths and receive path changes, or is an
    uncontrolled self-contained `<TesseraStudio />` sufficient for the first
    version?
+    - supply initial paths & receive path changes, it should be a controlled component
 5. Should component CSS be imported automatically by the component, or exposed
    as a separate `tessera-studio/styles.css` import? A separate explicit export
    is recommended for embeddability and matches Umkehr library packages.
+    - styles.css sounds good
 6. Should the package add `@vitejs/plugin-react` for Fast Refresh, or follow
    Umkehr literally and rely on Vite's built-in JSX transform? The latter is
    the closest stated convention, but gives up the plugin's React-specific HMR
    behavior.
+    - we dont need fast refresh right now
 7. Does any development or CI automation depend on `PORT=... npm run draw`?
    Vite normally takes `--port`; preserving `PORT` requires a small config or
    adjusted scripts.
+    - no
 8. Should this task add a browser test runner such as Playwright, or perform
    browser verification without committing a new e2e harness? There is no
    current browser-test setup in Tessera, but SVG pointer behavior cannot be
    adequately covered by JSDOM alone.
+    - sure let's use playwright
 9. Can `draw/server.js` be removed now? It has no behavior beyond static Bun
    serving, but the monorepo task explicitly says the Studio will continue to
    have a `server.js`; that requirement conflicts with replacing Bun by Vite
    unless `server.js` is intended for a future non-Bun production server.
+    - yes
 10. Is removal of the tracked `package-lock.json` part of the monorepo task,
     and is pnpm the authoritative package manager going forward? The current
     worktree signals that direction, but it is not committed or configured yet.
+    - the monorepo work already switched us to pnpm
