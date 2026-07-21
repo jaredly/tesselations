@@ -40,14 +40,13 @@ function fillStart(svg: string, index: number): readonly [number, number] {
   return [Number(match?.[1]), Number(match?.[2])];
 }
 
-test("generate --svg writes SVG and preserves JSON stdout", async () => {
+test("generate --svg writes SVG without JSON stdout", async () => {
   const directory = await temporaryDirectory();
   try {
     const svgPath = join(directory, "generated.svg");
     const result = await runCli(["generate", "--width", "2", "--height", "1", "--seed", "svg-cli", "--svg", svgPath]);
     assert.equal(result.code, 0, result.stderr);
-    const json = JSON.parse(result.stdout) as Record<string, unknown>;
-    assert.equal(json["status"], "solved");
+    assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
     assert.match(svg, /^<svg /);
     assert.match(svg, /stroke-width="0\.35"/);
@@ -95,7 +94,7 @@ test("generate --color-borders opts into red and blue SVG borders", async () => 
   }
 });
 
-test("generate --svg --path uses studio path data and preserves JSON stdout", async () => {
+test("generate --svg --path uses studio path data without JSON stdout", async () => {
   const directory = await temporaryDirectory();
   try {
     const pathPath = join(directory, "edge.path");
@@ -106,8 +105,7 @@ test("generate --svg --path uses studio path data and preserves JSON stdout", as
       "--svg", svgPath, "--path", pathPath,
     ]);
     assert.equal(result.code, 0, result.stderr);
-    const json = JSON.parse(result.stdout) as Record<string, unknown>;
-    assert.equal(json["status"], "solved");
+    assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
     assert.match(svg, /<path id="tesselations-edge-path"/);
     assert.ok(!svg.includes(`d="${fundamentalPath}"`));
@@ -130,7 +128,7 @@ test("generate --svg --path --blue-path emits independent edge definitions", asy
       "--svg", svgPath, "--path", redPath, "--blue-path", bluePath,
     ]);
     assert.equal(result.code, 0, result.stderr);
-    assert.equal((JSON.parse(result.stdout) as Record<string, unknown>)["status"], "solved");
+    assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
     assert.match(svg, /id="tesselations-edge-path-red"/);
     assert.match(svg, /id="tesselations-edge-path-blue"/);
@@ -384,15 +382,7 @@ test("square generation composes with SVG and custom paths", async () => {
       "--seed", "square-cli", "--svg", svgPath, "--path", pathPath,
     ]);
     assert.equal(result.code, 0, result.stderr);
-    const json = JSON.parse(result.stdout) as {
-      settings: { shape: string };
-      board: { shape: string };
-      metrics: { tileTypeCounts: unknown[]; rotationCounts: unknown[] };
-    };
-    assert.equal(json.settings.shape, "square");
-    assert.equal(json.board.shape, "square");
-    assert.equal(json.metrics.tileTypeCounts.length, 4);
-    assert.equal(json.metrics.rotationCounts.length, 4);
+    assert.equal(result.stdout, "");
     assert.equal((await readFile(svgPath, "utf8")).match(/<use /g)?.length, 7);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -473,21 +463,7 @@ test("rhombus generation emits resolved angle, metrics, SVG, and custom paths", 
       "--svg", svgPath, "--path", pathPath,
     ]);
     assert.equal(result.code, 0, result.stderr);
-    const json = JSON.parse(result.stdout) as {
-      settings: { shape: string; rhombusAngleDegrees: number };
-      board: { shape: string; rhombusAngleDegrees: number };
-      metrics: { tileTypeCounts: unknown[]; rotationCounts: unknown[] };
-    };
-    assert.deepEqual(json.settings, {
-      shape: "rhombus",
-      rhombusAngleDegrees: 72.5,
-      width: 2,
-      height: 1,
-    });
-    assert.equal(json.board.shape, "rhombus");
-    assert.equal(json.board.rhombusAngleDegrees, 72.5);
-    assert.equal(json.metrics.tileTypeCounts.length, 2);
-    assert.equal(json.metrics.rotationCounts.length, 2);
+    assert.equal(result.stdout, "");
     const svg = await readFile(svgPath, "utf8");
     assert.equal(svg.match(/<use /g)?.length, 7);
     assert.ok(!svg.includes(`d="${fundamentalPath}"`));

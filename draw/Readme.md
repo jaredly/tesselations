@@ -61,3 +61,7 @@ Paths are open SVG path data normalized from `(0,0)` to `(1,0)`. `red` is
 required. Supplying `blue` authors the blue edge independently; omitting or
 clearing it reflects the red path for blue edges and removes `blue` from the
 next controlled value.
+
+## License
+
+[MIT](./LICENSE)

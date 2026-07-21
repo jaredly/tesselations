@@ -145,3 +145,19 @@ working tree.
 Remaining blocker: choose a license and canonical repository URL, then add the
 license files and matching manifest metadata before publishing. No license,
 repository, homepage, or bug-tracker values were guessed.
+
+## Publication metadata follow-up
+
+The project owner selected MIT and provided
+`https://github.com/jaredly/tesselations.git`. Added matching license files to
+both package roots, MIT manifest declarations, root and package-directory
+repository metadata, homepages, issue URLs, and README license links.
+
+Issue: `npm whoami` returned `E401 Unauthorized`. The repository and tarballs
+can be publication-ready, but the publishing shell still requires `npm login`
+or a valid npm token before a real publish can succeed.
+
+The branch advanced during the authentication check with intentional changes
+to suppress JSON stdout for `generate --svg` and to revise renderer colors. The
+root suite exposed five stale CLI assertions and one stale SVG snapshot. Updated
+the tests and README to the committed behavior without changing runtime output.

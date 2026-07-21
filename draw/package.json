@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "A controlled React editor for authoring and previewing tesselation edge paths.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaredly/tesselations.git",
+    "directory": "draw"
+  },
+  "homepage": "https://github.com/jaredly/tesselations/tree/main/draw#readme",
+  "bugs": {
+    "url": "https://github.com/jaredly/tesselations/issues"
+  },
   "keywords": [
     "tessellation",
     "react",

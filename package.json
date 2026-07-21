@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "Generate compatible hexagon, square, and rhombus tesselations as board data, piece geometry, or SVG.",
   "author": "Jared Forsyth <jared@jaredforsyth.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaredly/tesselations.git"
+  },
+  "homepage": "https://github.com/jaredly/tesselations#readme",
+  "bugs": {
+    "url": "https://github.com/jaredly/tesselations/issues"
+  },
   "keywords": [
     "tessellation",
     "tiling",
