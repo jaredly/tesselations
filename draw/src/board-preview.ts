@@ -7,10 +7,10 @@ import {
   type Point,
   type TileShape,
 } from 'tesselations';
+import { colors } from './colors'
 
 const PREVIEW_SIZE = 10;
 const STROKE_WIDTH = 0.35;
-const COLORS = ['e8a186', '851631', 'f1ddd7', '820f59', 'b77799', '8b3b7d', '010001', 'b4223f'] as const;
 
 export interface BoardPreviewOptions {
   shape: TileShape;
@@ -63,7 +63,7 @@ function piecePathData(piece: Piece): string {
 
 function renderPieceSetSvg(pieceSet: ReturnType<typeof piecesFromSolvedBoard>): string {
   const fills = pieceSet.pieces.map((piece) => {
-    const fill = COLORS[piece.placement.tileType];
+    const fill = colors[piece.placement.tileType];
     if (fill === undefined) {
       throw new RangeError(`Missing preview color for tile type ${piece.placement.tileType}`);
     }
