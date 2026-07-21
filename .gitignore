@@ -6,6 +6,5 @@ coverage/
 !docs/
 !docs/images/
 !docs/images/*.svg
-*.path
 .pnpm-store
 test-results/
