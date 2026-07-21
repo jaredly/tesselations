@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 
 import type { Board } from "../src/model/board.js";
+import { boardTopology } from "../src/model/board-topology.js";
 import { orientedTile, ROTATIONS, TILE_TYPES } from "../src/model/tile.js";
 import { RHOMBUS_SYSTEM, SQUARE_SYSTEM } from "../src/model/tile.js";
 import { colors } from "../src/svg/colors.js";
@@ -17,6 +18,12 @@ function fillCount(svg: string): number {
   return svg.match(/<path data-tile-fill="true"/g)?.length ?? 0;
 }
 
+function fillStart(svg: string, index: number): readonly [number, number] {
+  const match = svg.match(new RegExp(`data-cell-index="${index}"[^>]+ d="M ([^, ]+),([^ ]+)`));
+  assert.notEqual(match, null);
+  return [Number(match?.[1]), Number(match?.[2])];
+}
+
 test("one tile emits one closed fill, six uses, and one source path", () => {
   const svg = renderBoardSvg({ width: 1, height: 1, cells: [{ tileType: 0, rotation: 0 }] });
   assert.equal(useCount(svg), 6);
@@ -29,7 +36,7 @@ test("one tile emits one closed fill, six uses, and one source path", () => {
   assert.doesNotMatch(svg, /stroke="#(?:d32f2f|1976d2)"/);
   assert.match(
     svg,
-    /<path data-tile-fill="true" data-cell-index="0" data-tile-type="0" data-rotation="0" d="M [^"]+ Z" fill="#4e79a7" fill-rule="nonzero"\/>/,
+    new RegExp(`<path data-tile-fill="true" data-cell-index="0" data-tile-type="0" data-rotation="0" d="M [^"]+ Z" fill="#${colors[0]}" fill-rule="nonzero"\\/>`),
   );
 });
 
@@ -166,7 +173,7 @@ test("serialization is deterministic and matches the canonical one-tile snapshot
   assert.equal(first, second);
   assert.equal(
     createHash("sha256").update(first).digest("hex"),
-    "200d63727ac62602dc12803e34630fcaee466d7e3d3ef3cca9dd4bfcb9b72170",
+    "836651f9bbe720e0d213b01d9e8f092fdb83733fd66c7515e730ea85fe586880",
   );
 });
 
@@ -399,4 +406,56 @@ test("rhombus angle and custom paths change finite view-box geometry", () => {
     () => renderBoardSvg({ ...board(40), rhombusAngleDegrees: 180 }),
     /strictly between 0 and 180/,
   );
+});
+
+test("hex rendering alternates column height without cumulative shear", () => {
+  const cells = Array.from({ length: 9 }, () => ({ tileType: 0, rotation: 0 }));
+  const svg = renderBoardSvg({ width: 3, height: 3, cells }, { pathData: "M 0 0 L 1 0" });
+  const first = fillStart(svg, 0);
+  const second = fillStart(svg, 1);
+  const third = fillStart(svg, 2);
+  assert.ok(Math.abs(first[1] - third[1]) < 1e-9);
+  assert.ok(Math.abs(second[1] - first[1] - Math.sqrt(3) * nativePathLength / 2) < 1e-9);
+});
+
+test("rhombus rendering keeps acute and obtuse row shear bounded", () => {
+  for (const angle of [35, 90, 145]) {
+    const cells = Array.from({ length: 10 }, () => ({ tileType: 0, rotation: 0 }));
+    const svg = renderBoardSvg({
+      shape: "rhombus",
+      rhombusAngleDegrees: angle,
+      width: 1,
+      height: 10,
+      cells,
+    }, { pathData: "M 0 0 L 1 0" });
+    const starts = cells.map((_, index) => fillStart(svg, index)[0]);
+    assert.ok(Math.max(...starts) - Math.min(...starts) <= nativePathLength + 1e-9);
+    if (angle === 90) {
+      assert.ok(Math.max(...starts) - Math.min(...starts) < 1e-9);
+    }
+  }
+});
+
+test("rhombus shared-outline ownership follows staggered cross-row topology", () => {
+  const width = 4;
+  const height = 5;
+  const angle = 35;
+  const cells = Array.from({ length: width * height }, () => ({ tileType: 0, rotation: 0 }));
+  const svg = renderBoardSvg({
+    shape: "rhombus",
+    rhombusAngleDegrees: angle,
+    width,
+    height,
+    cells,
+  });
+  const topology = boardTopology("rhombus", angle);
+  let sharedEdges = 0;
+  for (let index = 0; index < cells.length; index += 1) {
+    for (const direction of RHOMBUS_SYSTEM.forwardDirections) {
+      if (topology.neighborIndex(width, height, index, direction) !== null) {
+        sharedEdges += 1;
+      }
+    }
+  }
+  assert.equal(useCount(svg), cells.length * 4 - sharedEdges);
 });

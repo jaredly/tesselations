@@ -4,7 +4,7 @@ import {
   isPlacementForShape,
   type Board,
 } from "../model/board.js";
-import { coordinates } from "../model/hex-grid.js";
+import { boardTopology, type BoardTopology } from "../model/board-topology.js";
 import { tileSystem } from "../model/tile.js";
 import {
   edgePathPlacementTransform,
@@ -87,11 +87,11 @@ function matrixAttribute(matrix: Matrix): string {
   ].map(formatNumber).join(" ")})`;
 }
 
-function boardBounds(board: Board, layout: RenderLayout): Bounds {
+function boardBounds(board: Board, layout: RenderLayout, topology: BoardTopology): Bounds {
   let bounds: Bounds | undefined;
   const vertices = layout.vertices();
   for (let index = 0; index < board.cells.length; index += 1) {
-    const [q, r] = coordinates(board.width, index);
+    const [q, r] = topology.coordinates(board.width, index);
     const center = layout.cellCenter(q, r);
     for (const vertex of vertices) {
       bounds = unionBounds(bounds, {
@@ -124,6 +124,7 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
   const shape = boardShape(board);
   const rhombusAngleDegrees = boardRhombusAngleDegrees(board);
   const system = tileSystem(shape);
+  const topology = boardTopology(shape, rhombusAngleDegrees);
   const layout = renderLayout(shape, rhombusAngleDegrees);
   const redEdgePath = resolveEdgePath(options);
   const blueEdgePath = options.bluePathData === undefined
@@ -132,14 +133,14 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
 
   const fills: string[] = [];
   const uses: string[] = [];
-  let bounds: Bounds = boardBounds(board, layout);
+  let bounds: Bounds = boardBounds(board, layout, topology);
   for (let index = 0; index < board.cells.length; index += 1) {
     const placement = board.cells[index];
     if (!isPlacementForShape(placement, shape)) {
       continue;
     }
     const tile = system.orientedTile(placement.tileType, placement.rotation);
-    const [q, r] = coordinates(board.width, index);
+    const [q, r] = topology.coordinates(board.width, index);
     const center = layout.cellCenter(q, r);
     const sides: OpenPath[] = [];
 
@@ -159,7 +160,7 @@ export function renderBoardSvg(board: Board, options: RenderBoardSvgOptions = {}
       const sourcePath = label.sign === -1 ? edgePath.reversedPath : edgePath.path;
       sides.push(transformOpenPath(sourcePath, matrix));
 
-      const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
+      const adjacentIndex = topology.neighborIndex(board.width, board.height, index, direction);
       const adjacent = adjacentIndex === null ? null : board.cells[adjacentIndex];
       if (isPlacementForShape(adjacent, shape) && adjacentIndex !== null && adjacentIndex < index) {
         continue;

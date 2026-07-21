@@ -1,4 +1,5 @@
 import { boardRhombusAngleDegrees, boardShape, type Board } from "../model/board.js";
+import { boardTopology, type BoardTopology } from "../model/board-topology.js";
 import { tileSystem } from "../model/tile.js";
 import type { TileSystem } from "../model/tile-system.js";
 
@@ -56,7 +57,7 @@ function targetError(counts: readonly number[], target?: readonly number[]): num
   }, 0);
 }
 
-function axisRunMetrics(board: Board, system: TileSystem): {
+function axisRunMetrics(board: Board, system: TileSystem, topology: BoardTopology): {
   readonly maximumRun: number;
   readonly maximumLength: number;
 } {
@@ -64,7 +65,7 @@ function axisRunMetrics(board: Board, system: TileSystem): {
   let maximumLength = 0;
   for (const direction of system.forwardDirections) {
     for (let index = 0; index < board.cells.length; index += 1) {
-      if (system.neighborIndex(
+      if (topology.neighborIndex(
         board.width,
         board.height,
         index,
@@ -87,7 +88,7 @@ function axisRunMetrics(board: Board, system: TileSystem): {
         }
         length += 1;
         maximum = Math.max(maximum, run);
-        cursor = system.neighborIndex(board.width, board.height, cursor, direction);
+        cursor = topology.neighborIndex(board.width, board.height, cursor, direction);
       }
       maximumLength = Math.max(maximumLength, length);
     }
@@ -95,13 +96,18 @@ function axisRunMetrics(board: Board, system: TileSystem): {
   return { maximumRun: maximum, maximumLength };
 }
 
-function neighborhoodSignature(board: Board, index: number, system: TileSystem): string {
+function neighborhoodSignature(
+  board: Board,
+  index: number,
+  system: TileSystem,
+  topology: BoardTopology,
+): string {
   const center = board.cells[index];
   const centerState = system.isPlacement(center)
     ? system.stateId(center.tileType, center.rotation)
     : "_";
   const neighbors = system.directions.map((direction) => {
-    const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
+    const adjacentIndex = topology.neighborIndex(board.width, board.height, index, direction);
     if (adjacentIndex === null) {
       return "#";
     }
@@ -117,8 +123,9 @@ export function calculateVarietyMetrics(
   board: Board,
   targetTileFrequencies?: readonly number[],
 ): VarietyMetrics {
-  boardRhombusAngleDegrees(board);
-  const system = tileSystem(boardShape(board));
+  const shape = boardShape(board);
+  const topology = boardTopology(shape, boardRhombusAngleDegrees(board));
+  const system = tileSystem(shape);
   const tileTypeCounts = new Array<number>(system.tileTypes.length).fill(0);
   const rotationCounts = new Array<number>(system.rotations.length).fill(0);
   let equalTileNeighborPairs = 0;
@@ -131,7 +138,7 @@ export function calculateVarietyMetrics(
     tileTypeCounts[placement.tileType] = (tileTypeCounts[placement.tileType] ?? 0) + 1;
     rotationCounts[placement.rotation] = (rotationCounts[placement.rotation] ?? 0) + 1;
     for (const direction of system.forwardDirections) {
-      const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
+      const adjacentIndex = topology.neighborIndex(board.width, board.height, index, direction);
       const adjacent = adjacentIndex === null ? null : board.cells[adjacentIndex];
       if (!system.isPlacement(adjacent)) {
         continue;
@@ -145,7 +152,7 @@ export function calculateVarietyMetrics(
 
   const signatureCounts = new Map<string, number>();
   for (let index = 0; index < board.cells.length; index += 1) {
-    const signature = neighborhoodSignature(board, index, system);
+    const signature = neighborhoodSignature(board, index, system, topology);
     signatureCounts.set(signature, (signatureCounts.get(signature) ?? 0) + 1);
   }
   const repeatedNeighborhoods = [...signatureCounts.values()]
@@ -153,7 +160,7 @@ export function calculateVarietyMetrics(
 
   const tileTypeEntropy = entropy(tileTypeCounts);
   const rotationEntropy = entropy(rotationCounts);
-  const axisRuns = axisRunMetrics(board, system);
+  const axisRuns = axisRunMetrics(board, system, topology);
   const targetFrequencyError = targetError(tileTypeCounts, targetTileFrequencies);
   const ratio = (value: number, denominator: number): number => (
     denominator === 0 ? 0 : value / denominator

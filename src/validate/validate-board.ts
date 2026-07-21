@@ -4,6 +4,7 @@ import {
   isPlacementForShape,
   type Board,
 } from "../model/board.js";
+import { boardTopology } from "../model/board-topology.js";
 import { edgesMatch } from "../model/edge.js";
 import { tileSystem } from "../model/tile.js";
 
@@ -43,9 +44,10 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
   }
 
   let shape;
+  let topology;
   try {
     shape = boardShape(board);
-    boardRhombusAngleDegrees(board);
+    topology = boardTopology(shape, boardRhombusAngleDegrees(board));
   } catch (error) {
     issues.push({
       kind: "invalid-geometry",
@@ -93,7 +95,7 @@ export function validateBoard(board: Board, options: ValidationOptions = {}): Va
     }
     const tile = system.orientedTile(placement.tileType, placement.rotation);
     for (const direction of system.forwardDirections) {
-      const adjacentIndex = system.neighborIndex(board.width, board.height, index, direction);
+      const adjacentIndex = topology.neighborIndex(board.width, board.height, index, direction);
       if (adjacentIndex === null || validPlacements[adjacentIndex] !== true) {
         continue;
       }

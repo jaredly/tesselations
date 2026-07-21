@@ -4,6 +4,7 @@ import {
   type Board,
   type Placement,
 } from "../model/board.js";
+import { boardTopology, type BoardTopology } from "../model/board-topology.js";
 import type { TileShape } from "../model/shape.js";
 import { tileSystem } from "../model/tile.js";
 import type { TileSystem } from "../model/tile-system.js";
@@ -41,6 +42,7 @@ export interface NormalizedOptions {
   readonly shape: TileShape;
   readonly rhombusAngleDegrees?: number;
   readonly system: TileSystem;
+  readonly topology: BoardTopology;
   readonly allStatesMask: bigint;
   readonly width: number;
   readonly height: number;
@@ -116,6 +118,7 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
       ? {}
       : { rhombusAngleDegrees: options.rhombusAngleDegrees }),
   });
+  const topology = boardTopology(system.shape, rhombusAngleDegrees);
   if (options.timeoutMs !== undefined && (!Number.isFinite(options.timeoutMs) || options.timeoutMs < 0)) {
     throw new RangeError("timeoutMs must be a non-negative finite number");
   }
@@ -178,6 +181,7 @@ export function normalizeOptions(options: GenerateOptions): NormalizedOptions {
     shape: system.shape,
     ...(rhombusAngleDegrees === undefined ? {} : { rhombusAngleDegrees }),
     system,
+    topology,
     allStatesMask: systemMask,
     width: options.width,
     height: options.height,

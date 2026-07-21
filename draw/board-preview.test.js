@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { colors } from "../src/svg/colors.ts";
+import { nativePathLength } from "../src/svg/path.ts";
 import { renderBoardPreview } from "./board-preview.js";
 
 const RED_PATH = "M 0 0 C .2 -.35 .8 -.35 1 0";
@@ -21,6 +22,12 @@ function solvedPreview(options = {}) {
 
 function fillCount(svg) {
   return svg.match(/data-tile-fill="true"/g)?.length ?? 0;
+}
+
+function fillStart(svg, index) {
+  const match = svg.match(new RegExp(`data-cell-index="${index}"[^>]+ d="M ([^, ]+),([^ ]+)`));
+  expect(match).not.toBeNull();
+  return [Number(match?.[1]), Number(match?.[2])];
 }
 
 describe("Studio board preview", () => {
@@ -62,6 +69,25 @@ describe("Studio board preview", () => {
     const second = solvedPreview({ seed: "stable-preview" });
     expect(second.seed).toBe("stable-preview");
     expect(second.svg).toBe(first.svg);
+  });
+
+  test("uses staggered production footprints for hex and rhombus", () => {
+    const hex = solvedPreview({ shape: "hex", seed: "preview-hex-stagger" });
+    const first = fillStart(hex.svg, 0);
+    const second = fillStart(hex.svg, 1);
+    const third = fillStart(hex.svg, 2);
+    expect(Math.abs(first[1] - third[1])).toBeLessThan(1e-9);
+    expect(Math.abs(second[1] - first[1] - Math.sqrt(3) * nativePathLength / 2)).toBeLessThan(1e-9);
+
+    for (const angle of [35, 90, 145]) {
+      const rhombus = solvedPreview({
+        shape: "rhombus",
+        rhombusAngleDegrees: angle,
+        seed: `preview-rhombus-${angle}`,
+      });
+      const starts = Array.from({ length: 10 }, (_, row) => fillStart(rhombus.svg, row * 10)[0]);
+      expect(Math.max(...starts) - Math.min(...starts)).toBeLessThanOrEqual(nativePathLength + 1e-9);
+    }
   });
 
   test("returns a generated seed when none is supplied", () => {

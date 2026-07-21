@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { fundamentalPath } from "../src/svg/path.js";
+import { fundamentalPath, nativePathLength } from "../src/svg/path.js";
 
 interface CliResult {
   readonly code: number | null;
@@ -34,6 +34,12 @@ async function temporaryDirectory(): Promise<string> {
   return mkdtemp(join(tmpdir(), "tessera-svg-test-"));
 }
 
+function fillStart(svg: string, index: number): readonly [number, number] {
+  const match = svg.match(new RegExp(`data-cell-index="${index}"[^>]+ d="M ([^, ]+),([^ ]+)`));
+  assert.notEqual(match, null);
+  return [Number(match?.[1]), Number(match?.[2])];
+}
+
 test("generate --svg writes SVG and preserves JSON stdout", async () => {
   const directory = await temporaryDirectory();
   try {
@@ -47,6 +53,25 @@ test("generate --svg writes SVG and preserves JSON stdout", async () => {
     assert.match(svg, /stroke-width="0\.35"/);
     assert.match(svg, /stroke="#000000"/);
     assert.doesNotMatch(svg, /stroke="#(?:d32f2f|1976d2)"/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("generate --svg uses the staggered rectangular hex footprint", async () => {
+  const directory = await temporaryDirectory();
+  try {
+    const svgPath = join(directory, "staggered.svg");
+    const result = await runCli([
+      "generate", "--width", "3", "--height", "3", "--seed", "staggered-cli", "--svg", svgPath,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const svg = await readFile(svgPath, "utf8");
+    const first = fillStart(svg, 0);
+    const second = fillStart(svg, 1);
+    const third = fillStart(svg, 2);
+    assert.ok(Math.abs(first[1] - third[1]) < 1e-9);
+    assert.ok(Math.abs(second[1] - first[1] - Math.sqrt(3) * nativePathLength / 2) < 1e-9);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

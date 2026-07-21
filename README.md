@@ -5,16 +5,20 @@ square, and rhombus tile boards.
 
 ## Rules
 
-Hex boards are axial `width * height` parallelograms with unconstrained exterior
-edges. Each of their eight three-bit tile types may be rotated in 60-degree
-steps. Square boards are orthogonal `width * height` grids with four two-bit
-tile types and 90-degree rotations. Adjacent edges match when their colors
-agree and their arrows point in the same physical direction.
+Boards store a dense row-major `width * height` cell array. Hex boards use a
+flat-top, odd-column-down offset region: odd columns sit half a hex lower than
+even columns, producing a staggered rectangular footprint with unconstrained
+exterior edges. Each of their eight three-bit tile types may be rotated in
+60-degree steps. Square boards are orthogonal grids with four two-bit tile
+types and 90-degree rotations. Adjacent edges match when their colors agree and
+their arrows point in the same physical direction.
 
-Rhombus boards are translation grids with a configurable interior angle. They
-use two complementary tile types and two rotations: `0` means 0 degrees and `1`
-means 180 degrees. Every adjacency forces the complementary type and rotation,
-so a connected board is a checkerboard after its first cell is chosen. The
+Rhombus boards use a configurable interior angle and stagger rows by whole
+translation-lattice cells to keep cumulative horizontal shear bounded. Their
+stepped footprint remains edge-to-edge at every adjacency. They use two
+complementary tile types and two rotations: `0` means 0 degrees and `1` means
+180 degrees. Every adjacency forces the complementary type and rotation, so
+each connected component is a checkerboard after its first cell is chosen. The
 stored edge arrays in `[AB, BC, CD, DA]` order are `[red +, red -, blue +,
 blue -]` and its arrow complement.
 
@@ -100,6 +104,8 @@ Board documents include a `shape` field. For backward compatibility, input
 documents without `shape` are interpreted as hex boards; newly emitted
 documents always include the resolved shape. Rhombus documents also include
 their resolved `rhombusAngleDegrees`; the field is invalid for other shapes.
+Schema-version-1 documents use the current staggered region semantics; the
+former parallelogram interpretation is not retained as a compatibility mode.
 
 ## Library
 
@@ -154,8 +160,8 @@ rendering. Shared occupied edges are drawn once using the lower cell index as
 the deterministic owner. The SVG uses a `viewBox` rather than fixed pixel
 dimensions.
 
-Omitting `shape` in library generation options or a board object retains the
-legacy hex behavior. Square placements use tile types `0..3` and rotations
+Omitting `shape` in library generation options or a board object selects hex.
+Square placements use tile types `0..3` and rotations
 `0..3`; rhombus placements use types `0..1` and rotations `0..1`; hex
 placements use tile types `0..7` and rotations `0..5`. A 90-degree rhombus
 keeps rhombus catalog rules; choose `shape: "square"` for quarter turns.
@@ -173,9 +179,11 @@ resolved red path reflected across its baseline.
 or uniform random sampling. Use `tileCountBounds` for hard minimum and maximum
 counts.
 
-Generation is deterministic for the same options and seed. Candidate-pool
-results include `candidateBaseSeed` and `selectedSeed`; the latter reproduces
-the selected board with `generateBoard`.
+Generation is deterministic for the same options, seed, and current topology.
+Candidate-pool results include `candidateBaseSeed` and `selectedSeed`; the
+latter reproduces the selected board with `generateBoard`. Seeds from releases
+that used parallelogram board regions are not expected to reproduce the same
+cells.
 
 ## Solver behavior
 

@@ -158,3 +158,18 @@ test("rhombus metrics and tied candidate scoring are finite and deterministic", 
   assert.equal(first.score, second.score);
   assert.equal(first.solvedCandidateCount, 4);
 });
+
+test("narrow staggered rhombus metrics remain finite across disconnected components", () => {
+  const generated = generateBoard({
+    shape: "rhombus",
+    rhombusAngleDegrees: 60,
+    width: 1,
+    height: 5,
+    seed: "rhombus-narrow-metrics",
+  });
+  assert.equal(generated.status, "solved");
+  const first = calculateVarietyMetrics(generated.board as Board);
+  const second = calculateVarietyMetrics(generated.board as Board);
+  assert.deepEqual(first, second);
+  assert.ok(Object.values(first.normalized).every(Number.isFinite));
+});

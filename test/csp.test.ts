@@ -92,7 +92,7 @@ test("generation dimensions are capped at 20 by 20", () => {
 });
 
 test("random restarts recover deterministic hard 20 by 20 seeds", () => {
-  const result = generateBoard({ width: 20, height: 20, seed: "bench-20-2" });
+  const result = generateBoard({ width: 20, height: 20, seed: "rect-20-14" });
   assert.equal(result.status, "solved");
   assert.ok(result.stats.attempts > 1);
   assert.equal(validateBoard(result.board as Board, { requireComplete: true }).valid, true);

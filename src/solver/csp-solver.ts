@@ -148,7 +148,7 @@ export function search(options: NormalizedOptions, searchOptions: SearchOptions)
         return false;
       }
       for (const direction of options.system.directions) {
-        const adjacentIndex = options.system.neighborIndex(
+        const adjacentIndex = options.topology.neighborIndex(
           options.width,
           options.height,
           sourceIndex,

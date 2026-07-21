@@ -7,6 +7,7 @@ import {
   ROTATIONS,
   TILE_TYPES,
   edgesMatch,
+  coordinates,
   neighborIndex,
   opposite,
   orientedTile,
@@ -24,9 +25,10 @@ function motifBoard(width: number, height: number): Board {
     width,
     height,
     cells: Array.from({ length: width * height }, (_, index) => {
-      const q = index % width;
-      const r = Math.floor(index / width);
-      return motif[q % 2]?.[r % 2] ?? null;
+      const [q, r] = coordinates(width, index);
+      const qParity = ((q % 2) + 2) % 2;
+      const rParity = ((r % 2) + 2) % 2;
+      return motif[qParity]?.[rParity] ?? null;
     }),
   };
 }

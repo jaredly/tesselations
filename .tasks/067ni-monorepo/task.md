@@ -1,0 +1,1 @@
+To get ready to publish this project, let's make a monorepo (using dosido node_modules/dosido/.claude/skills/dosido/SKILL.md). src/ will remain the `tessera` package, and draw/ will become `tessera-studio`. Don't do any conversion of the files in draw/ yet, we'll handle making it into a react app in a future task.

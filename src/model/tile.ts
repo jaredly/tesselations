@@ -1,10 +1,9 @@
 import type { BoundarySign, EdgeLabel } from "./edge.js";
-import { DIRECTIONS, FORWARD_DIRECTIONS, neighborIndex, opposite, type Direction } from "./hex-grid.js";
+import { DIRECTIONS, FORWARD_DIRECTIONS, opposite, type Direction } from "./hex-grid.js";
 import { resolveShape, type TileShape } from "./shape.js";
 import {
   SQUARE_DIRECTIONS,
   SQUARE_FORWARD_DIRECTIONS,
-  squareNeighborIndex,
   squareOpposite,
 } from "./square-grid.js";
 import type { SystemOrientedTile, TileSystem } from "./tile-system.js";
@@ -118,7 +117,6 @@ function createTileSystem(
   rotations: readonly number[],
   baseEdgeFactory: (tileType: number) => readonly EdgeLabel[],
   oppositeDirection: (direction: number) => number,
-  neighbor: (width: number, height: number, index: number, direction: number) => number | null,
   rotationEdgeOffset: (rotation: number) => number = (rotation) => rotation,
 ): TileSystem {
   const rotationCount = rotations.length;
@@ -169,12 +167,6 @@ function createTileSystem(
         throw new RangeError(`Invalid ${shape} direction: ${direction}`);
       }
       return oppositeDirection(direction);
-    },
-    neighborIndex(width, height, index, direction) {
-      if (!directions.includes(direction)) {
-        return null;
-      }
-      return neighbor(width, height, index, direction);
     },
     stateId(tileType, rotation) {
       if (!isSystemTileType(tileType) || !isSystemRotation(rotation)) {
@@ -231,7 +223,6 @@ export const HEX_SYSTEM = createTileSystem(
   ROTATIONS,
   hexBaseEdges,
   (direction) => opposite(direction as Direction),
-  (width, height, index, direction) => neighborIndex(width, height, index, direction as Direction),
 );
 
 export const SQUARE_TILE_TYPES = [0, 1, 2, 3] as const;
@@ -245,12 +236,6 @@ export const SQUARE_SYSTEM = createTileSystem(
   SQUARE_ROTATIONS,
   squareBaseEdges,
   (direction) => squareOpposite(direction as 0 | 1 | 2 | 3),
-  (width, height, index, direction) => squareNeighborIndex(
-    width,
-    height,
-    index,
-    direction as 0 | 1 | 2 | 3,
-  ),
 );
 
 export const RHOMBUS_TILE_TYPES = [0, 1] as const;
@@ -264,12 +249,6 @@ export const RHOMBUS_SYSTEM = createTileSystem(
   RHOMBUS_ROTATIONS,
   rhombusBaseEdges,
   (direction) => squareOpposite(direction as 0 | 1 | 2 | 3),
-  (width, height, index, direction) => squareNeighborIndex(
-    width,
-    height,
-    index,
-    direction as 0 | 1 | 2 | 3,
-  ),
   (rotation) => rotation * 2,
 );
 

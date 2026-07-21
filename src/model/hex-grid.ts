@@ -17,11 +17,14 @@ export function opposite(direction: Direction): Direction {
 }
 
 export function coordinates(width: number, index: number): readonly [number, number] {
-  return [index % width, Math.floor(index / width)];
+  const column = index % width;
+  const row = Math.floor(index / width);
+  return [column, row - Math.floor(column / 2)];
 }
 
 export function cellIndex(width: number, q: number, r: number): number {
-  return r * width + q;
+  const row = r + Math.floor(q / 2);
+  return row * width + q;
 }
 
 export function neighborIndex(
@@ -37,7 +40,8 @@ export function neighborIndex(
   }
   const nextQ = q + delta[0];
   const nextR = r + delta[1];
-  if (nextQ < 0 || nextQ >= width || nextR < 0 || nextR >= height) {
+  const nextRow = nextR + Math.floor(nextQ / 2);
+  if (nextQ < 0 || nextQ >= width || nextRow < 0 || nextRow >= height) {
     return null;
   }
   return cellIndex(width, nextQ, nextR);

@@ -6,6 +6,7 @@ import {
   RHOMBUS_SYSTEM,
   SQUARE_DIRECTIONS,
   SQUARE_SYSTEM,
+  boardTopology,
   boardDocument,
   compatibilityForSystem,
   edgesMatch,
@@ -222,11 +223,12 @@ test("rhombus generation emits a valid forced checkerboard with explicit angle",
   assert.equal(validateBoard(first.board as Board, { requireComplete: true }).valid, true);
 
   const board = first.board as Board;
+  const topology = boardTopology("rhombus", board.rhombusAngleDegrees);
   for (let index = 0; index < board.cells.length; index += 1) {
     const placement = board.cells[index];
     assert.notEqual(placement, null);
     for (const direction of RHOMBUS_SYSTEM.forwardDirections) {
-      const neighbor = RHOMBUS_SYSTEM.neighborIndex(board.width, board.height, index, direction);
+      const neighbor = topology.neighborIndex(board.width, board.height, index, direction);
       if (neighbor === null) {
         continue;
       }
@@ -254,6 +256,23 @@ test("connected rhombus boards enumerate four global checkerboards", () => {
     board.rhombusAngleDegrees === 41
     && validateBoard(board, { requireComplete: true }).valid
   )));
+});
+
+test("disconnected narrow rhombus crops enumerate each component independently", () => {
+  const boards: Board[] = [];
+  const summary = enumerateBoards({
+    shape: "rhombus",
+    rhombusAngleDegrees: 60,
+    width: 1,
+    height: 3,
+    seed: "rhombus-components",
+  }, (board) => {
+    boards.push(board);
+  });
+  assert.equal(summary.status, "complete");
+  assert.equal(summary.solutionCount, 16);
+  assert.equal(new Set(boards.map((board) => JSON.stringify(board.cells))).size, 16);
+  assert.ok(boards.every((board) => validateBoard(board, { requireComplete: true }).valid));
 });
 
 test("rhombus constraints and partial boards enforce catalog and angle", () => {
