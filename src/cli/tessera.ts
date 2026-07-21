@@ -215,6 +215,7 @@ async function runGenerate(parsed: ParsedArguments): Promise<number> {
     : undefined;
   if (svg.outputPath !== undefined && result.board !== undefined) {
     await writeFile(svg.outputPath, renderBoardSvg(result.board, svg.renderOptions), "utf8");
+    return result.status === "solved" ? 0 : 1;
   }
   printJson({
     schemaVersion: 1,

@@ -1,8 +1,21 @@
 # Tesselations
 
-Generate Escher-style tesselations from compatible hexagon, square, and
-rhombus tiles. The project was inspired by the games Tessera and Busy Beetles,
-whose beetle-shaped pieces join according to their head and leg profiles.
+Play with Escher-style tesselations using hexagon, square, and rhombus fundamental tiles.
+
+This package was inspired by the game Tessera (also Busy Beetles) which has 6 different
+"beetles" that can be joined together based on their edge (leg or head) profiles.
+
+I took that idea and first made an algorithm to represent those beetles and their joining rules,
+and then made a visual playground for trying out different edge profiles, without changing
+the pairing rules of each of the tile types. (note that Tessera has only 6 of the 8 possible
+tiles given the edge profile & pairing rules, while Busy Beetles has all 8).
+
+I then extended the concept to the square and rhombus domains.
+
+This package works in concert with tesselations-studio to enable my jigsaw puzzle game (tba)
+to use beetle (or other) tesselations as the puzzle pieces.
+
+## TLDR
 
 Tesselations provides a command-line tool for generating JSON boards and SVGs,
 plus a TypeScript library for solving boards and extracting individual piece
