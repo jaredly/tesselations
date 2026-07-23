@@ -42,6 +42,7 @@
     "clean": "rm -rf dist",
     "dev": "vite --host 127.0.0.1",
     "build": "pnpm run clean && tsc -p tsconfig.build.json && vite build && cp src/styles.css dist/styles.css",
+    "build:web": "pnpm --filter tessellations build && vite build --mode web",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",

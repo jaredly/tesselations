@@ -2,7 +2,7 @@
 
 ## Changelogs
 
-Every completed task must add a concise bullet to the `Unreleased` section of
+Every completed task that involves code changes must add a concise bullet to the `Unreleased` section of
 each affected publishable package's changelog:
 
 - Update `CHANGELOG.md` for changes to the root library, CLI, root package

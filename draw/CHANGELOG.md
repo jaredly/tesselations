@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added shape-specific visual presets that load complete paths into the Studio.
+- Added a standalone Studio web build with portable relative asset paths.
 
 ## 0.2.0
 
