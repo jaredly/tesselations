@@ -60,7 +60,9 @@ export function PathEditor() {
 | `onRhombusAngleDegreesChange` | `(angle: number) => void` | Called with the normalized angle shown by Studio. |
 
 The package exports `TessellationsStudioPaths`, `TessellationsStudioProps`, and
-`TileShape` for TypeScript consumers.
+`TileShape` for TypeScript consumers. It also exports the built-in
+`jigsawTessellationPresets` catalog and its `JigsawTessellationPreset` item
+type.
 
 Shape and angle are controlled independently. Omitting either value keeps that
 field interactive in Studio's internal state. Supplying a value makes the field
@@ -87,6 +89,20 @@ Paths are open SVG path data normalized from `(0,0)` to `(1,0)`. `red` is
 required. Supplying `blue` authors the blue edge independently; omitting or
 clearing it reflects the red path for blue edges and removes `blue` from the
 next controlled value.
+
+## Built-in presets
+
+The built-in visual examples are available as readonly public data keyed by
+tile shape. Each preset contains a required red path and an optional authored
+blue path:
+
+```ts
+import {jigsawTessellationPresets} from "tessellations-studio";
+
+const firstHexPreset = jigsawTessellationPresets.hex[0];
+```
+
+Shapes without built-in examples are omitted from the catalog.
 
 ## License
 

@@ -74,6 +74,11 @@ export type StudioAction =
     | {readonly type: 'clear'}
     | {readonly type: 'undo'}
     | {readonly type: 'redo'}
+    | {
+        readonly type: 'load-preset';
+        readonly value: TessellationsStudioPaths;
+        readonly label: string;
+    }
     | {readonly type: 'external-value'; readonly value: TessellationsStudioPaths};
 
 function emptyHistory(): History {
@@ -323,6 +328,18 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         case 'undo':
         case 'redo':
             return restoreHistory(state, action.type);
+        case 'load-preset': {
+            const parsed = pathsFromValue(action.value);
+            return {
+                ...state,
+                mode: 'path',
+                paths: parsed.paths,
+                histories: emptyHistories(),
+                deleteMode: false,
+                status: parsed.externalError ?? `Loaded ${action.label}`,
+                externalError: parsed.externalError,
+            };
+        }
         case 'external-value': {
             const parsed = pathsFromValue(action.value);
             return {

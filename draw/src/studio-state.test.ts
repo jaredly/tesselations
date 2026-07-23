@@ -8,6 +8,7 @@ import {
     studioPathsEqual,
     studioReducer,
 } from './studio-state.js';
+import {jigsawTessellationPresets} from './presets.js';
 
 const RED = 'M 0 0 C .2 -.3 .8 -.3 1 0';
 const BLUE = 'M 0 0 C .2 .4 .8 .4 1 0';
@@ -109,5 +110,58 @@ describe('Studio state', () => {
         });
         expect(replaced.histories.red.path.past).toHaveLength(0);
         expect(normalizedStudioPaths(replaced).red).toContain('0.4');
+    });
+
+    test('loads a complete preset into both modes and removes omitted blue', () => {
+        const rags = jigsawTessellationPresets.hex.find(({id}) => id === 'rags');
+        const beetles = jigsawTessellationPresets.hex.find(({id}) => id === 'beetles');
+        if (rags === undefined || beetles === undefined) throw new Error('Expected presets');
+
+        const loaded = studioReducer(createStudioState({red: RED}), {
+            type: 'load-preset',
+            value: rags.paths,
+            label: rags.label,
+        });
+        expect(normalizedStudioPaths(loaded)).toEqual(rags.paths);
+        expect(normalizedStudioPaths(studioReducer(loaded, {type: 'switch-mode', mode: 'draw'})))
+            .toEqual(rags.paths);
+
+        const redOnly = studioReducer(loaded, {
+            type: 'load-preset',
+            value: beetles.paths,
+            label: beetles.label,
+        });
+        expect(normalizedStudioPaths(redOnly)).toEqual(beetles.paths);
+        expect(normalizedStudioPaths(redOnly).blue).toBeUndefined();
+    });
+
+    test('loads presets in Path mode while preserving geometry and active color', () => {
+        const rags = jigsawTessellationPresets.square[0];
+        let state = createStudioState({red: RED, blue: BLUE});
+        state = studioReducer(state, {type: 'switch-shape', shape: 'rhombus'});
+        state = studioReducer(state, {type: 'set-rhombus-angle', angle: 72.5});
+        state = studioReducer(state, {type: 'switch-color', color: 'blue'});
+        state = studioReducer(state, {type: 'switch-mode', mode: 'draw'});
+        state = studioReducer(state, {type: 'toggle-delete-mode'});
+        state = studioReducer(state, {type: 'clear'});
+        expect(state.histories.blue.draw.past).toHaveLength(1);
+
+        const loaded = studioReducer(state, {
+            type: 'load-preset',
+            value: rags.paths,
+            label: rags.label,
+        });
+        expect(loaded.mode).toBe('path');
+        expect(loaded.shape).toBe('rhombus');
+        expect(loaded.rhombusAngleDegrees).toBe(72.5);
+        expect(loaded.activeColor).toBe('blue');
+        expect(loaded.deleteMode).toBe(false);
+        expect(loaded.status).toBe('Loaded Rags');
+        for (const histories of Object.values(loaded.histories)) {
+            for (const history of Object.values(histories)) {
+                expect(history.past).toHaveLength(0);
+                expect(history.future).toHaveLength(0);
+            }
+        }
     });
 });

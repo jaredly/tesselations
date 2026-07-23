@@ -31,6 +31,40 @@ test('loads the standalone app and switches catalogs responsively', async ({page
     expect(errors).toEqual([]);
 });
 
+test('loads shape-specific presets with first-tile thumbnails', async ({page}) => {
+    const errors = await expectNoPageErrors(page);
+    const examples = page.getByRole('region', {name: 'Examples'});
+    await expect(examples.getByRole('button')).toHaveCount(5);
+    await expect(examples.locator('.preset-thumbnail use[data-tile-type="0"]')).toHaveCount(30);
+
+    await page.getByRole('group', {name: 'Editing mode'}).getByRole('button', {name: 'Draw'}).click();
+    await page.getByRole('group', {name: 'Edge side'}).getByRole('button', {name: 'Blue'}).click();
+    await page.getByRole('button', {name: 'Load Rags preset'}).click();
+    await expect(page.getByRole('group', {name: 'Editing mode'}).getByRole('button', {name: 'Path'}))
+        .toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', {name: 'Edit blue path'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Undo'})).toBeDisabled();
+
+    await page.getByRole('button', {name: 'Path data'}).click();
+    await expect(page.getByRole('textbox', {name: 'Normalized blue SVG path'})).toHaveValue(
+        'M 0 0 C 0.524042 0.658638 0.17435 -0.802254 0.557199 0.0504 C 0.776068 -0.950659 0.642879 0.001572 1 0',
+    );
+    await page.getByRole('button', {name: 'Close path data'}).click();
+
+    await page.getByRole('button', {name: 'Load Beetles preset'}).click();
+    await page.getByRole('button', {name: 'Path data'}).click();
+    await expect(page.getByRole('textbox', {name: 'Normalized blue SVG path'}))
+        .toHaveValue(/0\.373485 0\.063058/);
+    await page.getByRole('button', {name: 'Close path data'}).click();
+
+    const shapeControl = page.getByRole('group', {name: 'Tile shape'});
+    await shapeControl.getByRole('button', {name: 'Square'}).click();
+    await expect(page.getByRole('region', {name: 'Examples'}).getByRole('button')).toHaveCount(1);
+    await shapeControl.getByRole('button', {name: 'Rhombus'}).click();
+    await expect(page.getByRole('region', {name: 'Examples'})).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
 test('imports, drags an anchor, and undoes the edit', async ({page}) => {
     await expectNoPageErrors(page);
     await page.getByRole('button', {name: 'Path data'}).click();

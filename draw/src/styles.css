@@ -134,6 +134,7 @@ button {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -360,6 +361,57 @@ input:focus-visible,
   font-size: 13px;
   font-weight: 700;
   text-anchor: middle;
+}
+
+.preset-region {
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.preset-heading {
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.preset-strip {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  overscroll-behavior-inline: contain;
+}
+
+.preset-button {
+  display: grid;
+  grid-template-rows: 76px minmax(2.4em, auto);
+  flex: 0 0 104px;
+  width: 104px;
+  min-height: 116px;
+  overflow: hidden;
+  border: 1px solid #c7cdd1;
+  border-radius: 6px;
+  padding: 6px;
+  background: #ffffff;
+  color: #202428;
+  line-height: 1.2;
+  place-items: center;
+}
+
+.preset-thumbnail {
+  display: block;
+  width: 76px;
+  height: 76px;
+}
+
+.preset-button span {
+  align-self: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.76rem;
+  font-weight: 650;
 }
 
 .tile-grid {

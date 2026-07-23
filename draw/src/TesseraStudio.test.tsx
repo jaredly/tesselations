@@ -4,6 +4,7 @@ import {cleanup, fireEvent, render, waitFor, within} from '@testing-library/reac
 import {afterEach, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 import {useState} from 'react';
 import {TessellationsStudio} from './TessellationsStudio.js';
+import {jigsawTessellationPresets} from './presets.js';
 import type {TessellationsStudioPaths} from './studio-state.js';
 
 const {renderBoardPreviewMock} = vi.hoisted(() => ({
@@ -69,6 +70,61 @@ describe('TessellationsStudio', () => {
         fireEvent.click(within(view.getByRole('group', {name: 'Editing mode'})).getByRole('button', {name: 'Draw'}));
         fireEvent.click(within(view.getByRole('group', {name: 'Edge side'})).getByRole('button', {name: 'Blue'}));
         expect(view.getByRole('heading', {name: 'Draw blue path'})).toBeTruthy();
+    });
+
+    test('shows shape-specific preset thumbnails and omits them for rhombus', () => {
+        const view = render(<Harness />);
+        const examples = within(view.getByRole('region', {name: 'Examples'}));
+        expect(examples.getAllByRole('button', {name: /Load .* preset/})).toHaveLength(5);
+        expect(examples.getByRole('button', {name: 'Load Sea Creatures preset'})).toBeTruthy();
+        for (const button of examples.getAllByRole('button', {name: /Load .* preset/})) {
+            expect(button.querySelectorAll('[data-tile-type="0"]').length).toBeGreaterThan(0);
+            expect(button.querySelector('[data-tile-type]:not([data-tile-type="0"])')).toBeNull();
+        }
+
+        const shapeControl = within(view.getByRole('group', {name: 'Tile shape'}));
+        fireEvent.click(shapeControl.getByRole('button', {name: 'Square'}));
+        expect(within(view.getByRole('region', {name: 'Examples'}))
+            .getAllByRole('button', {name: /Load .* preset/})).toHaveLength(1);
+        fireEvent.click(shapeControl.getByRole('button', {name: 'Rhombus'}));
+        expect(view.queryByRole('region', {name: 'Examples'})).toBeNull();
+    });
+
+    test('loads complete presets once, removes omitted blue, and returns to Path mode', () => {
+        const onChange = vi.fn();
+        const view = render(
+            <TessellationsStudio value={{red: RED, blue: BLUE}} onChange={onChange} />,
+        );
+        const modeControl = within(view.getByRole('group', {name: 'Editing mode'}));
+        const sideControl = within(view.getByRole('group', {name: 'Edge side'}));
+        fireEvent.click(modeControl.getByRole('button', {name: 'Draw'}));
+        fireEvent.click(sideControl.getByRole('button', {name: 'Blue'}));
+        fireEvent.click(view.getByRole('button', {name: 'Clear'}));
+        expect((view.getByRole('button', {name: 'Undo'}) as HTMLButtonElement).disabled).toBe(false);
+        onChange.mockClear();
+
+        fireEvent.click(view.getByRole('button', {name: 'Load Rags preset'}));
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenLastCalledWith(jigsawTessellationPresets.hex[3]!.paths);
+        expect(modeControl.getByRole('button', {name: 'Path'}).getAttribute('aria-pressed')).toBe('true');
+        expect(sideControl.getByRole('button', {name: 'Blue'}).getAttribute('aria-pressed')).toBe('true');
+        expect(view.getByRole('heading', {name: 'Edit blue path'})).toBeTruthy();
+        expect((view.getByRole('button', {name: 'Undo'}) as HTMLButtonElement).disabled).toBe(true);
+
+        fireEvent.click(view.getByRole('button', {name: 'Load Beetles preset'}));
+        expect(onChange).toHaveBeenCalledTimes(2);
+        expect(onChange).toHaveBeenLastCalledWith(jigsawTessellationPresets.hex[0]!.paths);
+        expect(onChange.mock.calls[1]?.[0].blue).toBeUndefined();
+    });
+
+    test('updates preset examples with a controlled shape prop', () => {
+        const props = {value: {red: RED}, onChange: () => {}};
+        const view = render(<TessellationsStudio {...props} shape="square" />);
+        expect(view.getByRole('button', {name: 'Load Rags preset'})).toBeTruthy();
+        expect(view.queryByRole('button', {name: 'Load Beetles preset'})).toBeNull();
+
+        view.rerender(<TessellationsStudio {...props} shape="hex" />);
+        expect(view.getByRole('button', {name: 'Load Beetles preset'})).toBeTruthy();
     });
 
     test('keeps omitted shape and angle uncontrolled while notifying callbacks', () => {

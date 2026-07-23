@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added shape-specific visual presets that load complete paths into the Studio.
+
 ## 0.2.0
 
 - Added independently controlled shape and rhombus-angle props with normalized callbacks.

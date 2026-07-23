@@ -9,6 +9,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {renderBoardPreview} from './board-preview.js';
+import {PresetStrip} from './components/PresetStrip.js';
 import {TilePreviews} from './components/TilePreviews.js';
 import {
     POINT_A,
@@ -40,6 +41,10 @@ import {
     type TileShape,
 } from './geometry.js';
 import {parsePathDataToNodes} from './path-data.js';
+import {
+    jigsawTessellationPresets,
+    type JigsawTessellationPreset,
+} from './presets.js';
 import {
     activeSnapshot,
     createStudioState,
@@ -339,6 +344,18 @@ export function TessellationsStudio({
             applyAction({type: 'set-rhombus-angle', angle});
         }
         onRhombusAngleDegreesChange?.(angle);
+    }
+
+    function loadPreset(preset: JigsawTessellationPreset) {
+        cancelInteraction();
+        const next = applyAction({
+            type: 'load-preset',
+            value: preset.paths,
+            label: preset.label,
+        });
+        const nextValue = normalizedStudioPaths(next);
+        lastEmittedRef.current = nextValue;
+        onChange(nextValue);
     }
 
     function deleteTarget(target: Element | null): boolean {
@@ -854,6 +871,21 @@ export function TessellationsStudio({
                                 <text x="280" y="191">B</text>
                             </g>
                         </svg>
+                        {resolvedShape === 'hex' ? (
+                            <PresetStrip
+                                presets={jigsawTessellationPresets.hex}
+                                shape={resolvedShape}
+                                rhombusAngleDegrees={resolvedRhombusAngleDegrees}
+                                onLoad={loadPreset}
+                            />
+                        ) : resolvedShape === 'square' ? (
+                            <PresetStrip
+                                presets={jigsawTessellationPresets.square}
+                                shape={resolvedShape}
+                                rhombusAngleDegrees={resolvedRhombusAngleDegrees}
+                                onLoad={loadPreset}
+                            />
+                        ) : null}
                     </div>
 
                     <section className="preview-region" aria-labelledby={`${previewDialogId}-tiles`}>
